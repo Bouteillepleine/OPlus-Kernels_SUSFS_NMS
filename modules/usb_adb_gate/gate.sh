@@ -7,9 +7,13 @@ case "$1:$2:$3" in
   x:* | *:"$MODDIR":*) exit ;;
 esac
 
+# "settings" can fail while the phone is busy
 turn_on() {
   [ -e "$DATA/was_on" ] || return
-  settings put global adb_enabled 1 && rm -f "$DATA/was_on" && cut -d. -f1 /proc/uptime > "$DATA/turned_on"
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    settings put global adb_enabled 1 && rm -f "$DATA/was_on" && cut -d. -f1 /proc/uptime > "$DATA/turned_on" && return
+    sleep 2
+  done
 }
 
 # A charger never configures the phone. It can suspend it, but then no speed was agreed on.

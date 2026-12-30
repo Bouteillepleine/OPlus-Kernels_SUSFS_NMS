@@ -147,14 +147,6 @@ jobs:
             echo "MGR_TAGS=$(jq -r 'map(.tag) | join(" ")' <<< "$rn")"
           } >> "$GITHUB_ENV"
 
-      - name: 🏷️ Generate and Create New Tag
-        run: |
-          if [ "$PREVIEW" = true ]; then
-            echo "NEW_TAG=nm${NOMOUNT_VERSION}-${TAG_SUFFIX}-preview" >> "$GITHUB_ENV"
-          else
-            TAG_BASE="nm${NOMOUNT_VERSION}-${TAG_SUFFIX}" bash .github/scripts/claim_tag.sh
-          fi
-
       - name: 📥 Download the kernel ZIPs
         uses: actions/download-artifact@v8
         with:
@@ -192,6 +184,8 @@ jobs:
             tag=$(basename "$z" | cut -d_ -f3)
             [[ " $MGR_TAGS " == *" $tag "* ]] || { echo "dropping $(basename "$z")"; rm -f "$z"; }
           done
+          jq -se 'add | any(.bare | not)' matrices/matrix-*.json > /dev/null || {
+            echo "::error::only OnePlus 16 test kernels: a release needs at least one other kernel, so nothing is published"; exit 1; }
           missing=""
           for tag in $MGR_TAGS; do
             for m in $(jq -r '.[].model | sub("-[0-9]+[.][0-9]+[.][0-9]+$"; "")' "matrices/matrix-$tag.json"); do
@@ -239,6 +233,14 @@ jobs:
           fi
           if [ -f 00_BUILD_RECORDS.zip ]; then sha256sum 00_BUILD_RECORDS.zip >> 00_CHECKSUMS.txt; fi
           cat 00_CHECKSUMS.txt
+
+      - name: 🏷️ Generate and Create New Tag
+        run: |
+          if [ "$PREVIEW" = true ]; then
+            echo "NEW_TAG=nm${NOMOUNT_VERSION}-${TAG_SUFFIX}-preview" >> "$GITHUB_ENV"
+          else
+            TAG_BASE="nm${NOMOUNT_VERSION}-${TAG_SUFFIX}" bash .github/scripts/claim_tag.sh
+          fi
 
       - name: 📥 Generate Downloads Index
         run: bash .github/scripts/downloads_index.sh

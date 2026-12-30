@@ -65,18 +65,19 @@ OP16 = {
            "bootloader and a computer with fastboot.\n\nOnly for the Chinese OnePlus 16 (PYB110) on 17.0.2.301 or 17.0.2.302. `uname -r` must be `%(uname)s`. "
            "The stock kernel plus root, or root and SUSFS, and nothing else: no NoMount, no CVE fixes.\n\n"
            "| File | What it is |\n|---|---|\n"
-           "| `AK3_%(root)s_<manager>_….zip` | Root only, for Kernel Flasher. **Start with this one** |\n"
-           "%(susfs)s| `boot_…_<manager>_….img` | The same kernels as a boot.img: `fastboot flash boot <file>` |\n"
+           "%(rows)s| `boot_…_<manager>_….img` | The same kernels as a boot.img: `fastboot flash boot <file>` |\n"
            "| [%(boot)s](%(dl)s/%(boot)s) | The original kernel, to go back |\n\n"
            "- Back up your data and your own `boot.img` first.\n"
            "- Rooted with AERA, Magisk or KernelSU LKM before? Flash the stock `init_boot` of your firmware first.\n"
            "- Stuck on the logo? Hold Vol Down + Power, then `fastboot flash boot %(boot)s` and `fastboot reboot`.\n"
            "- Once on 302, never flash 301 or older. With gbl-root-hawi, stay on 301.",
-           "| `AK3_%s_<manager>_….zip` | Root and SUSFS (without SUS_MAP and OPEN_REDIRECT), once the root only one starts |\n",
+           "| `AK3_%s_<manager>_….zip` | Root only, for Kernel Flasher. **Start with this one** |\n",
+           "| `AK3_%s_<manager>_….zip` | Root and SUSFS (without SUS_MAP and OPEN_REDIRECT), %s |\n",
            "**OnePlus 16:** test build, further down"),
     "zh": ("**一加 16（测试版）**：尚无人确认这些内核能在手机上启动。仅适用于国行 PYB110，系统 17.0.2.301 或 17.0.2.302。需要已解锁的 Bootloader 和装有 fastboot 的电脑。"
-           "刷入前请备份数据和自己的 `boot.img`。先刷仅 root 的 `AK3_%(root)s_…` 或对应的 `boot_….img`；如无法开机，按住音量下 + 电源键，执行 "
-           "`fastboot flash boot %(boot)s`。升级到 302 后切勿刷回 301。"),
+           "刷入前请备份数据和自己的 `boot.img`。%(rows)s或对应的 `boot_….img`；如无法开机，按住音量下 + 电源键，执行 "
+           "`fastboot flash boot %(boot)s`。升级到 302 后切勿刷回 301。",
+           "先刷仅 root 的 `AK3_%s_…` ", "请刷入 root 与 SUSFS 的 `AK3_%s_…` "),
 }
 
 
@@ -348,11 +349,17 @@ def split_bare(devs, by):
 def op16(lang, bare, by):
     if not bare:
         return []
-    names = sorted({d["model"] for d in bare}, key=len)
-    c = by[names[0]]
-    f = {"uname": "-".join([bare[0]["kv"].split("-", 1)[-1], c["android_version"], c["uname"]]), "root": names[0], "boot": STOCK_BOOT, "dl": DL,
-         "susfs": OP16["en"][1] % names[1] if len(names) > 1 else ""}
-    return [(OP16["en"][0] if lang == "en" else OP16["zh"]) % f, ""]
+    c = by[bare[0]["model"]]
+    # Either of the two can be picked alone.
+    root = next((d["model"] for d in bare if by[d["model"]].get("susfs") == "off"), "")
+    susfs = next((d["model"] for d in bare if d["model"] != root), "")
+    text = OP16[lang]
+    if lang == "en":
+        rows = (text[1] % root if root else "") + (text[2] % (susfs, "once the root only one starts" if root else "for Kernel Flasher") if susfs else "")
+    else:
+        rows = text[1] % root if root else text[2] % susfs
+    f = {"uname": "-".join([bare[0]["kv"].split("-", 1)[-1], c["android_version"], c["uname"]]), "rows": rows, "boot": STOCK_BOOT, "dl": DL}
+    return [text[0] % f, ""]
 
 
 def managers():
@@ -449,7 +456,7 @@ def combined_notes():
                  if (k["model"], g["tag"]) in have else "–" for g in mgrs]
         rows.append("| %s%s | `%s`%s | %s | %s |" % (k["model"], "<br><sub>%s</sub>" % phones(covers) if covers else "", uname_of(k), chip(k),
                                                   " | ".join(cells), " ".join(icons) or "–"))
-    out += ["## 📦 Downloads (%d)" % n, ""] + ([OP16["en"][2], ""] if bare else []) + ["<details open>", "<summary>%s</summary>" % TC["en"]["pick"], "",
+    out += ["## 📦 Downloads (%d)" % n, ""] + ([OP16["en"][3], ""] if bare else []) + ["<details open>", "<summary>%s</summary>" % TC["en"]["pick"], "",
             "**Every kernel:** " + " · ".join(shared), ""] + (["**Some:** " + " · ".join(some), ""] if some else []) + [
             "| Model | Your `uname -r` | " + " | ".join(SHORT.get(g["tag"], g["tag"]) for g in mgrs) + " | Also |",
             "|---|---|" + "---|" * len(mgrs) + "---|"] + rows + ["", "</details>", ""]

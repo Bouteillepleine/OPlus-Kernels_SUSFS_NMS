@@ -170,7 +170,7 @@ Trying other compiler flags in the code? Start the branch name with `test`: it t
 
 To publish a release, tick `make_release`: on a manager's workflow for that manager's release, or on Build and Release OnePlus Kernels (all root managers) for one release with every ticked manager.
 
-The OnePlus 16 has its own workflow, OnePlus 16 test build: the stock kernel with each root manager, plus KernelSU Next with SUSFS. Nobody has reported booting it yet.
+For the OnePlus 16, pick `android17-6.18` as `op_model` in any of these workflows: it builds the stock kernel with root, and with root and SUSFS. Nobody has reported booting it yet. A release needs at least one other kernel next to it.
 
 To see a release before publishing it, run Release dry run on a finished build: it writes the notes and file list to the run's summary, without a tag or a release.
 

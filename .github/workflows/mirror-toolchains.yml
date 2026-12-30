@@ -132,6 +132,7 @@ jobs:
             echo "ℹ️  '$REV' is not a commit sha: re-mirroring $FILENAME instead of trusting the cached copy."
           fi
 
+          # A split file counts as complete once its .partaa is there, so that part always goes up last.
           echo "🔍 Checking if $FILENAME exists in mirror..."
 
           # Private repo + draft release: github.com/<repo>/releases/download/<tag>
@@ -160,8 +161,8 @@ jobs:
           UPSTREAM_REPO="Bouteillepleine/OnePlus-KsuNext_NMS"
           if [ "$IMMUTABLE" = true ] && [ "$TARGET_REPO" != "$UPSTREAM_REPO" ]; then
             UP_ASSETS="$(gh release view "$RELEASE_TAG" --repo "$UPSTREAM_REPO" --json assets -q '.assets[] | select(.state == "uploaded") | .name' 2>/dev/null || true)"
-            mapfile -t UP_FILES < <(grep -xE "${FILENAME//./\\.}(\\.part[a-z]{2})?" <<<"$UP_ASSETS" || true)
-            if [ "${#UP_FILES[@]}" -gt 0 ]; then
+            mapfile -t UP_FILES < <(grep -xE "${FILENAME//./\\.}(\\.part[a-z]{2})?" <<<"$UP_ASSETS" | sort -r)
+            if grep -qxF -e "$FILENAME" -e "$FILENAME.partaa" <<<"$UP_ASSETS"; then
               for f in "${UP_FILES[@]}"; do
                 echo "📥 Copying $f from $UPSTREAM_REPO"
                 gh release download "$RELEASE_TAG" --repo "$UPSTREAM_REPO" --pattern "$f" --clobber
@@ -221,7 +222,7 @@ jobs:
             echo "⚠️ File > 2GB. Splitting..."
             split -b 1500M -a 2 "$FILENAME" "${FILENAME}.part"
 
-            for part in "${FILENAME}".part*; do
+            for part in $(ls -r "$FILENAME".part*); do
               echo "📤 Uploading $part..."
               gh release upload "$RELEASE_TAG" "$part" --clobber --repo "$TARGET_REPO"
             done
@@ -273,7 +274,7 @@ jobs:
           tar -C cut --owner=0 --group=0 --numeric-owner -c $(ls cut) | "$Z" > "$SLIM"
           if [ "$(stat -c%s "$SLIM")" -gt 2000000000 ]; then
             split -b 1500M -a 2 "$SLIM" "$SLIM.part"
-            for part in "$SLIM".part*; do gh release upload "$TAG" "$part" --clobber --repo "$GITHUB_REPOSITORY"; done
+            for part in $(ls -r "$SLIM".part*); do gh release upload "$TAG" "$part" --clobber --repo "$GITHUB_REPOSITORY"; done
           else
             gh release upload "$TAG" "$SLIM" --clobber --repo "$GITHUB_REPOSITORY"
           fi
