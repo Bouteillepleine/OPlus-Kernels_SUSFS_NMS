@@ -275,6 +275,28 @@ git -c user.name=t -c user.email=t@t commit -qm a""", shell=True, check=True)
         rc, log = run([sys.executable, "-I", w + "/.github/scripts/source_trees.py", "p@" + key, "1", w + "/t.gz.partaa", w + "/t.gz.partab"], {})
         check((rc == 0) == want, f"source: {case} {'passes' if want else 'is refused'}", log)
 
+# A split toolchain counts as complete by its first part, so that one goes up last.
+mirror = yaml.safe_load(open(REPO + "/.github/workflows/mirror-toolchains.yml", encoding="utf-8"))["jobs"]
+for case, job, there, want in (("copied", "mirror-to-release", ("x.tar.gz.partaa", "x.tar.gz.partab"), ["x.tar.gz.partab", "x.tar.gz.partaa"]),
+                               ("half there, taken from the source", "mirror-to-release", ("x.tar.gz.partab",), ["x.tar.gz.partac", "x.tar.gz.partab", "x.tar.gz.partaa"]),
+                               ("cut out", "slim-toolchain", (), None)):
+    with tempfile.TemporaryDirectory() as w:
+        os.makedirs(w + "/src/top/keep")
+        open(w + "/src/top/keep/f", "wb").write(os.urandom(3000))
+        subprocess.run(["tar", "-C", w + "/src", "-czf", w + "/full.tgz", "top"], check=True)
+        env = {"PATH": fake(w + "/bin", aria2c="for a; do [ \"$p\" != -o ] || printf 12345 > \"$a\"; p=$a; done",
+                            gh=f"""case "$2" in
+  view) case "$*" in *KsuNext*) printf '%s\\n' {" ".join(there)};; *) echo other;; esac;;
+  upload) echo "$4" >> {w}/log;;
+  download) for a; do case "$p" in --dir) cp {w}/full.tgz "$a/";; --pattern) [ "$TARGET_REPO" = "" ] || : > "$a";; esac; p=$a; done;;
+esac"""), "GITHUB_REPOSITORY": "o/r", "SLIM": "s.tar.gz", "FULL": "full.tar.gz", "KEEP": "keep"}
+        code = mirror[job]["steps"][0]["run"].replace("2000000000", "4").replace("1500M", "2" if job != "slim-toolchain" else "1K")
+        for k, v in (("github.repository", "o/r"), ("matrix.cache_file", "x.tar.gz"), ("matrix.url", "u"), ("matrix.rev", "a" * 40), ("matrix.type_label", "clang")):
+            code = code.replace("${{ " + k + " }}", v)
+        rc, log = run(["bash", "-c", code], env, cwd=w)
+        ups = open(w + "/log").read().split() if os.path.exists(w + "/log") else []
+        check(rc == 0 and len(ups) > 1 and ups == sorted(ups, reverse=True) and ups[-1].endswith(".partaa") and want in (None, ups), f"mirror: {case}, the first part goes up last", f"{log}\n{ups}")
+
 # The save job takes only the caches of its own kernel and manager.
 with tempfile.TemporaryDirectory() as w:
     env = {"PATH": fake(w + "/bin", gh=f'echo "$*" >> {w}/log; case "$*" in *isDraft*) echo false;; *"json assets"*) cat {w}/there;; *"release upload"*$BREAK*) exit 1;; esac', sleep=""), "GITHUB_REPOSITORY": "o/r",
