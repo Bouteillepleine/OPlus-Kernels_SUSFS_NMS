@@ -5,7 +5,7 @@
   <remote fetch="https://github.com/Bouteillepleine" name="Bouteillepleine"/>
   <remote fetch="https://android.googlesource.com" name="aosp"/>
   <default remote="clo-la" revision="dummy_revision" sync-c="true" sync-tags="false"/>
-  <project remote="Bouteillepleine" name="AnyKernel3" path="AnyKernel3" revision="d480659c5bdba6ea415542b785231b0bc780b540" upstream="refs/heads/universal"/>
+  <project remote="Bouteillepleine" name="AnyKernel3" path="AnyKernel3" revision="4fd3e899609dcfb36e4bf1038cf13ed0c46e128a" upstream="refs/heads/universal"/>
 
   <project remote="aosp" name="kernel/common" path="kernel_platform/common" revision="fd4912143a67c89200a53391e9819d41c8c43daf" upstream="refs/heads/android12-5.10-2025-12" clone-depth="1"/>
 
