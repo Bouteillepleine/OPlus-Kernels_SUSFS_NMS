@@ -77,7 +77,7 @@ runs:
           exit 0
         fi
 
-        ASSET_TSV="$(gh api --paginate "repos/$TARGET_REPO/releases/$REL_ID/assets" \
+        ASSET_TSV="$(gh api --paginate "repos/$TARGET_REPO/releases/$REL_ID/assets?per_page=100" \
                        --jq '.[] | "\(.name)\t\(.id)\t\(.updated_at)"' 2>/dev/null || true)"
 
         declare -A ASSET_ID=()

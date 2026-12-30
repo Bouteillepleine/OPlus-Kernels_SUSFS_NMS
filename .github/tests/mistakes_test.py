@@ -166,6 +166,8 @@ MISTAKES = {
     "a source is not compared with git": rx(".github/actions/kernel-source-sync/sync.py", r"^( +)unpack\(key, strip, \[archive_path\].*?$", r'\1subprocess.run(f"tar -xf {archive_path} -C {path}", shell=True, check=True)'),
     "a changed source passes": sub(S + "source_trees.py", 'return "" if got == want else', 'return "" if got else'),
     "any cache name is saved": rx(S + "save_caches.sh", r'^    echo "::error::\$name is not a cache.*?continue\n', "    bucket=ccache-cache prefix=x keep=2\n"),
+    "a cache deleted with no time for the new one": sub(S + "save_caches.sh", "-ge 60 ]", "-ge -60 ]"),
+    "a half saved cache stays": sub(S + "save_caches.sh", '    drop "$bucket" "$name"\n    echo', "    echo"),
     "kernel of unknown version dropped": rx(S + "dedupe_matrix.py", r'(if not r\["sublevel"\]:\n)            kept\.append\(r\["entry"\]\)\n', r"\1"),
     "6.1 and 6.1-MTK taken for one": sub(S + "dedupe_matrix.py", r'r"-\d+\.\d+\.\d+$"', r'r"-\d+\.\d+.*$"'),
     "unmet stock imports pass": sub(S + "kmi_check.py", "missing or changed or unmet or boot", "missing or changed or boot"),
