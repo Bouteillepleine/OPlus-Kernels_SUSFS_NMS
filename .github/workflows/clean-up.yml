@@ -61,6 +61,7 @@ on:
           - ALL
 
           # Kernel versions (matched against the kernel field of the key)
+          - android17-6.18
           - android16-6.12
           - android15-6.6
           - android14-6.1
@@ -75,6 +76,8 @@ on:
           - OPlus-6.6
           - OPlus-6.12-GEN5
           - OPlus-6.12-GEN6
+          - OPlus-6.18
+          - OPlus-6.18-SUSFS
 
       cache_age_days:
         type: string
@@ -665,10 +668,10 @@ jobs:
             const daysToKeep = Number.parseInt(process.env.DAYS_TO_KEEP || '7', 10);
             const dryRun = process.env.DRY_RUN === 'true';
 
-            // A word parses to NaN, and then no run counts as recent.
+            // A word parses to NaN and a huge number gives no valid date: then no run counts as recent.
             for (const v of [process.env.KEEP_RECENT_RUNS || '3', process.env.DAYS_TO_KEEP || '7']) {
-              if (!/^\d+$/.test(v.trim())) {
-                core.setFailed(`keep_recent_runs and days_to_keep must be whole numbers, got "${v}"`);
+              if (!/^\d{1,4}$/.test(v.trim())) {
+                core.setFailed(`keep_recent_runs and days_to_keep must be whole numbers up to 9999, got "${v}"`);
                 return;
               }
             }
