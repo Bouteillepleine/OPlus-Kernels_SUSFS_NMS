@@ -1,6 +1,0 @@
-id=usb_adb_gate
-name=USB debugging only on a PC
-version=v1
-versionCode=1
-author=XxxY
-description=[⏳ reboot] USB debugging turns off when the phone is unplugged or on a charger, and comes back on a PC if you had it on. Wireless debugging is not touched
