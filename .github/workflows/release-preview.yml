@@ -1,0 +1,73 @@
+name: Release dry run
+
+# Runs the whole release job on the builds of an earlier run, without publishing
+# anything: no tag, no release. The notes land in the run's summary.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run to preview (the number in its URL). Empty = the latest build run"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: release-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Find the builds
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    outputs:
+      run_id: ${{ steps.find.outputs.run_id }}
+      builds: ${{ steps.plan.outputs.builds }}
+      flags: ${{ steps.plan.outputs.flags }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+
+      - name: Find the run
+        id: find
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+        run: bash .github/scripts/preview_run.sh find
+
+      - name: Download its release inputs
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-*.json
+          path: ./plan
+          merge-multiple: true
+          skip-decompress: true
+          run-id: ${{ steps.find.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Work out what would be released
+        id: plan
+        env:
+          RUN_ID: ${{ steps.find.outputs.run_id }}
+        run: bash .github/scripts/preview_run.sh plan
+
+  release:
+    name: Dry run
+    needs: plan
+    uses: ./.github/workflows/release.yml
+    with:
+      preview_run_id: ${{ needs.plan.outputs.run_id }}
+      builds: ${{ needs.plan.outputs.builds }}
+      optimize_level: ${{ fromJSON(needs.plan.outputs.flags).optimize_level }}
+      enable_mlgo: ${{ fromJSON(needs.plan.outputs.flags).enable_mlgo }}
+      enable_afdo: ${{ fromJSON(needs.plan.outputs.flags).enable_afdo }}
+      enable_adios: ${{ fromJSON(needs.plan.outputs.flags).enable_adios }}
+      enable_bore: ${{ fromJSON(needs.plan.outputs.flags).enable_bore }}
+      bore_default_on: ${{ fromJSON(needs.plan.outputs.flags).bore_default_on }}
+      debug: ${{ fromJSON(needs.plan.outputs.flags).debug }}

@@ -1,0 +1,289 @@
+name: Release
+
+# The one release job. The all-managers form passes its build results
+# (builds); a per-manager form passes its manager and pins.
+on:
+  workflow_call:
+    inputs:
+      builds:
+        description: "toJSON(needs) of the all-managers form"
+        type: string
+        default: ""
+      manager:
+        description: "ksun, ksu, sukisu, bakasu or finasu, when one manager's form releases"
+        type: string
+        default: ""
+      ksu_ref:
+        type: string
+        default: ""
+      ksu_sha:
+        type: string
+        default: ""
+      nomount_version:
+        type: string
+        default: ""
+      nomount_tag:
+        type: string
+        default: ""
+      susfs_version:
+        type: string
+        default: ""
+      patches_ref:
+        type: string
+        default: ""
+      optimize_level:
+        type: string
+        default: O2
+      enable_mlgo:
+        type: boolean
+        default: true
+      enable_afdo:
+        type: boolean
+        default: true
+      enable_adios:
+        type: boolean
+        default: true
+      enable_bore:
+        type: boolean
+        default: true
+      bore_default_on:
+        type: boolean
+        default: true
+      debug:
+        type: boolean
+        default: false
+      preview_run_id:
+        description: "Dry run: use this earlier run's builds and publish nothing"
+        type: string
+        default: ""
+
+jobs:
+  publish:
+    name: Publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    env:
+      REPO_OWNER: ${{ github.repository_owner }}
+      REPO_NAME: ${{ github.event.repository.name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      NEEDS: ${{ inputs.builds }}
+      PREVIEW: ${{ inputs.preview_run_id != '' }}
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v6
+
+      - name: 👑 Managers in this release
+        env:
+          IN_MANAGER: ${{ inputs.manager }}
+          IN_KSU_REF: ${{ inputs.ksu_ref }}
+          IN_KSU_SHA: ${{ inputs.ksu_sha }}
+          IN_NM_VERSION: ${{ inputs.nomount_version }}
+          IN_NM_TAG: ${{ inputs.nomount_tag }}
+          IN_SUSFS: ${{ inputs.susfs_version }}
+          IN_PATCHES: ${{ inputs.patches_ref }}
+        run: |
+          set -euo pipefail
+          if [ -z "$NEEDS" ]; then
+            # One manager's form: the same shape as the all-managers form's needs.
+            NEEDS=$(jq -nc '{(env.IN_MANAGER): {result: "success", outputs: {ksu_ref: env.IN_KSU_REF, ksu_sha: env.IN_KSU_SHA,
+                    nomount_version: env.IN_NM_VERSION, nomount_tag: env.IN_NM_TAG, susfs_version: env.IN_SUSFS, patches_ref: env.IN_PATCHES}}}')
+            export NEEDS
+          fi
+          # Column order. A manager is in only if all of its builds passed.
+          rn=$(jq -nc '[{job: "ksun", name: "KernelSU Next", short: "KSUN", tag: "KSUN",
+                         releases: "https://github.com/KernelSU-Next/KernelSU-Next/releases", switch: "KernelSU, KernelSU Next"},
+                        {job: "ksu", name: "KernelSU", short: "KSU", tag: "KSU",
+                         releases: "https://github.com/tiann/KernelSU/releases", switch: "KernelSU, KernelSU Next"},
+                        {job: "sukisu", name: "SukiSU Nova", short: "SukiSU", tag: "SUKISU",
+                         releases: "https://github.com/SukiSU-Nova/SukiSU-Nova/releases", switch: "KernelSU, SukiSU"},
+                        {job: "bakasu", name: "BakaSU", short: "BakaSU", tag: "BAKASU",
+                         releases: "https://github.com/Baka-SU/BakaSU/releases", switch: "KernelSU, BakaSU"},
+                        {job: "finasu", name: "FinaSU", short: "FinaSU", tag: "FINASU",
+                         releases: "https://github.com/LyraVoid/FinaSU/releases", switch: "KernelSU, FinaSU"}] as $m
+                      | (env.NEEDS | fromjson) as $n
+                      | [$m[] | select($n[.job].result == "success") | . + ($n[.job].outputs | {ref: .ksu_ref, sha: .ksu_sha,
+                         nomount_version, nomount_tag, susfs_version, patches_ref})]')
+          jq -r '.[] | "  \(.name): \(.ref) @ \(.sha[0:8])"' <<< "$rn"
+          # A manager whose builds failed is left out; the others still release.
+          jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "::warning::\(.key | ascii_upcase) was not built (\(.value.result)) and is left out of this release"' <<< "$NEEDS"
+          [ "$(jq length <<< "$rn")" -gt 0 ] || { echo "::error::no manager built successfully"; exit 1; }
+          # One SUSFS and one NoMount for every column, or the notes would be wrong.
+          # An unread SUSFS version is no disagreement: release_notes.sh reads it from the ZIPs.
+          for k in nomount_version nomount_tag susfs_version patches_ref; do
+            n=$(jq -r --arg k "$k" '[.[][$k] | select($k != "susfs_version" or (. != "unknown" and . != "mixed"))] | unique | length' <<< "$rn")
+            [ "$n" -le 1 ] || { echo "::error::the managers disagree on $k: $(jq -c --arg k "$k" '[.[] | {(.short): .[$k]}]' <<< "$rn")"; exit 1; }
+          done
+          n=$(jq length <<< "$rn") nv=$(jq -r '.[0].nomount_version' <<< "$rn")
+          {
+            if [ "$n" = 1 ]; then
+              # One manager: its own release, notes and tag as it always had.
+              echo "TAG_SUFFIX=$(jq -r '.[0].tag | ascii_downcase' <<< "$rn")"
+              echo "RN_ROOT_NAME=$(jq -r '.[0].name' <<< "$rn")"
+              echo "RN_MGR_RELEASES=$(jq -r '.[0].releases' <<< "$rn")"
+              echo "RN_KSU_REF=$(jq -r '.[0].ref' <<< "$rn")"
+              echo "RN_KSU_RESOLVED_HASH=$(jq -r '.[0].sha' <<< "$rn")"
+              echo "SWITCH_FROM=$(jq -r '.[0].switch' <<< "$rn")"
+              echo "RELEASE_NAME=$(jq -r '.[0].name' <<< "$rn") · NMS $nv"
+            else
+              # FinaSU is an extra: the other four are "all" with or without it.
+              if jq -e '["KSUN", "KSU", "SUKISU", "BAKASU"] - map(.tag) == []' <<< "$rn" > /dev/null; then
+                echo "TAG_SUFFIX=all"
+                echo "RELEASE_NAME=All root managers · NMS $nv"
+              else
+                echo "TAG_SUFFIX=$(jq -r 'map(.tag | ascii_downcase) | join("-")' <<< "$rn")"
+                echo "RELEASE_NAME=$(jq -r 'map(.short) | join(" · ")' <<< "$rn") · NMS $nv"
+              fi
+              echo "RN_COMBINED=$(jq -c 'map({name, tag, ref, sha})' <<< "$rn")"
+              echo "RN_ROOT_NAME=$(jq -r 'map(.short) | join(" · ")' <<< "$rn")"
+              echo "SWITCH_FROM=KernelSU, KernelSU Next, SukiSU, BakaSU, FinaSU"
+            fi
+            echo "MGR_ROWS=$(jq -c 'map({tag, ref, sha})' <<< "$rn")"
+            echo "NOMOUNT_VERSION=$nv"
+            echo "NOMOUNT_TAG=$(jq -r '.[0].nomount_tag // ""' <<< "$rn")"
+            echo "RN_SUSFS_VERSION=$(jq -r '.[0].susfs_version' <<< "$rn")"
+            echo "RN_PATCHES_REF=$(jq -r '.[0].patches_ref' <<< "$rn")"
+            echo "MGR_TAGS=$(jq -r 'map(.tag) | join(" ")' <<< "$rn")"
+          } >> "$GITHUB_ENV"
+
+      - name: 🏷️ Generate and Create New Tag
+        run: |
+          if [ "$PREVIEW" = true ]; then
+            echo "NEW_TAG=nm${NOMOUNT_VERSION}-${TAG_SUFFIX}-preview" >> "$GITHUB_ENV"
+          else
+            TAG_BASE="nm${NOMOUNT_VERSION}-${TAG_SUFFIX}" bash .github/scripts/claim_tag.sh
+          fi
+
+      - name: 📥 Download the kernel ZIPs
+        uses: actions/download-artifact@v8
+        with:
+          # ReKernel and debug ZIPs only exist when one manager's form built them.
+          pattern: "{AK3_,ReKernel_,AmneziaWG_,UsbTether_,UsbAdbGate_,debug_}*"
+          path: ./downloaded-artifacts
+          merge-multiple: true
+          skip-decompress: true
+          run-id: ${{ inputs.preview_run_id || github.run_id }}
+          github-token: ${{ inputs.preview_run_id && github.token || '' }}
+
+      - name: 📥 Download the build matrices
+        uses: actions/download-artifact@v8
+        with:
+          pattern: matrix-*.json
+          path: ./matrices
+          merge-multiple: true
+          skip-decompress: true
+          run-id: ${{ inputs.preview_run_id || github.run_id }}
+          github-token: ${{ inputs.preview_run_id && github.token || '' }}
+
+      - name: 📥 Download the build records
+        uses: actions/download-artifact@v8
+        with:
+          pattern: record_*
+          path: ./records
+          merge-multiple: true
+          run-id: ${{ inputs.preview_run_id || github.run_id }}
+          github-token: ${{ inputs.preview_run_id && github.token || '' }}
+
+      - name: 🧹 Keep only the released managers' files
+        run: |
+          set -euo pipefail
+          for z in downloaded-artifacts/AK3_*.zip; do
+            tag=$(basename "$z" | cut -d_ -f3)
+            [[ " $MGR_TAGS " == *" $tag "* ]] || { echo "dropping $(basename "$z")"; rm -f "$z"; }
+          done
+          missing=""
+          for tag in $MGR_TAGS; do
+            for m in $(jq -r '.[].model | sub("-[0-9]+[.][0-9]+[.][0-9]+$"; "")' "matrices/matrix-$tag.json"); do
+              compgen -G "downloaded-artifacts/AK3_${m}_${tag}_*.zip" > /dev/null || missing+=" $m ($tag)"
+            done
+          done
+          [ -z "$missing" ] || { echo "::error::kernels missing from this run's artifacts:$missing"; exit 1; }
+          for d in records/*/; do
+            [[ ! -d "$d" || " $MGR_TAGS " == *" $(basename "$d" | sed 's/.*_//') "* ]] || rm -rf "$d"
+          done
+          if compgen -G "records/*/" > /dev/null; then (cd records && zip -qr ../00_BUILD_RECORDS.zip .); fi
+          cp "matrices/matrix-${MGR_TAGS%% *}.json" downloaded-artifacts/matrix.json
+          ls downloaded-artifacts
+
+      - name: 📱 Make the OnePlus 16 boot images
+        run: bash .github/scripts/op16_boot.sh
+
+      - name: 📦 Mirror the NoMount Suite add-on into this release
+        shell: bash
+        run: bash .github/scripts/mirror_addons.sh
+
+      - name: 📥 Fetch every manager's APKs
+        run: |
+          set -euo pipefail
+          while IFS=$'\t' read -r tag ref sha; do
+            echo "::group::$tag"
+            # A manager APK that cannot be fetched never holds the release back.
+            KSU_REF="$ref" KSU_SHA="$sha" ZIP_TAG="$tag" bash ".github/scripts/fetch_manager_$(tr 'A-Z' 'a-z' <<< "$tag").sh" \
+              || echo "::warning::could not fetch the $tag manager APK; releasing without it"
+            echo "::endgroup::"
+          done < <(jq -r '.[] | [.tag, .ref, .sha] | @tsv' <<< "$MGR_ROWS")
+          ls -la managers 2>/dev/null || echo "::warning::no manager APK attached"
+
+      - name: 🔐 Generate Checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          compgen -G "downloaded-artifacts/AK3_*.zip" > /dev/null || { echo "::error::no kernel ZIP to release"; exit 1; }
+          cd downloaded-artifacts
+          shopt -s nullglob
+          sha256sum *.zip *.img | sort -k2 > ../00_CHECKSUMS.txt
+          cd ..
+          if compgen -G "managers/*.apk" > /dev/null; then
+            (cd managers && sha256sum *.apk) >> 00_CHECKSUMS.txt
+          fi
+          if [ -f 00_BUILD_RECORDS.zip ]; then sha256sum 00_BUILD_RECORDS.zip >> 00_CHECKSUMS.txt; fi
+          cat 00_CHECKSUMS.txt
+
+      - name: 📥 Generate Downloads Index
+        run: bash .github/scripts/downloads_index.sh
+
+      - name: 📝 Generate Device List and Final Release Notes
+        env:
+          RN_KMI: true
+          RN_OPTIMIZE_LEVEL: ${{ inputs.optimize_level }}
+          RN_ENABLE_BORE: ${{ inputs.enable_bore }}
+          RN_ENABLE_AFDO: ${{ inputs.enable_afdo }}
+          RN_ENABLE_MLGO: ${{ inputs.enable_mlgo }}
+          RN_BORE_DEFAULT_ON: ${{ inputs.bore_default_on }}
+          RN_ENABLE_ADIOS: ${{ inputs.enable_adios }}
+          RN_DEBUG: ${{ inputs.debug }}
+        run: bash .github/scripts/release_notes.sh
+
+      - name: 🧰 List the other release files
+        run: python3 .github/scripts/release_notes.py --other-files release_notes.md
+
+      - name: 👀 Show what would be released
+        if: ${{ inputs.preview_run_id != '' }}
+        run: |
+          {
+            echo "## 👀 Dry run: nothing was published"
+            echo ""
+            echo "| File | Size |"
+            echo "|---|---|"
+            for f in downloaded-artifacts/*.zip downloaded-artifacts/*.img managers/*.apk 00_*; do
+              if [ -f "$f" ]; then echo "| \`$(basename "$f")\` | $(numfmt --to=iec-i --suffix=B "$(stat -c%s "$f")") |"; fi
+            done
+            echo ""
+            cat release_notes.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 📤 Upload the preview
+        if: ${{ inputs.preview_run_id != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-preview
+          path: |
+            release_notes.md
+            00_CHECKSUMS.txt
+            00_DOWNLOADS.md
+          retention-days: 7
+
+      - name: 🚀 Create GitHub Release
+        if: ${{ inputs.preview_run_id == '' }}
+        run: bash .github/scripts/publish_release.sh

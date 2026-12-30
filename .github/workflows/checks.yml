@@ -1,0 +1,59 @@
+name: Checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+
+      - name: PyYAML
+        run: python3 -c 'import yaml' || pip install --break-system-packages pyyaml
+
+      - name: Configs, manifests and device lists
+        run: python3 .github/scripts/validate_configs.py
+
+      - name: Workflows and actions
+        if: ${{ !cancelled() }}
+        run: python3 .github/tests/check_workflows.py
+
+      - name: The build workflows match
+        if: ${{ !cancelled() }}
+        run: python3 .github/tests/parity.py
+
+      - name: Scripts
+        if: ${{ !cancelled() }}
+        run: |
+          shellcheck -S warning -e SC2043 .github/scripts/*.sh modules/*/*.sh
+          python3 -m compileall -q .github/scripts .github/tests
+
+      - name: The safety steps still run
+        if: ${{ !cancelled() }}
+        run: python3 .github/tests/safety_test.py
+
+      - name: Build checks fail when they should
+        if: ${{ !cancelled() }}
+        run: python3 .github/tests/build_checks_test.py
+
+      - name: Release scripts on made-up builds
+        if: ${{ !cancelled() }}
+        run: python3 .github/tests/release_test.py
+
+      - name: The checks notice real mistakes
+        if: ${{ !cancelled() }}
+        run: python3 .github/tests/mistakes_test.py

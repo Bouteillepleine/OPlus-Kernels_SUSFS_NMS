@@ -1,0 +1,395 @@
+name: Build one kernel
+
+# Every manager's build calls this once per kernel. The caches are saved right after their
+# own build: all of them together do not fit in the 10 GB GitHub keeps.
+on:
+  workflow_call:
+    # All required, so that a caller that leaves one out does not get a default.
+    inputs:
+      kernel: {type: string, required: true}
+      ksu_type: {type: string, required: true}
+      ksu_branch_or_hash: {type: string, required: true}
+      device_count: {type: string, required: true}
+      optimize_level: {type: string, required: true}
+      build_timestamp: {type: string, required: true}
+      susfs_ref: {type: string, required: true}
+      nomount_ref: {type: string, required: true}
+      patches_ref: {type: string, required: true}
+      vpnhide_ref: {type: string, required: true}
+      enable_mlgo: {type: boolean, required: true}
+      enable_afdo: {type: boolean, required: true}
+      enable_adios: {type: boolean, required: true}
+      enable_bore: {type: boolean, required: true}
+      bore_default_on: {type: boolean, required: true}
+      rekernel_module: {type: boolean, required: true}
+      amneziawg_module: {type: boolean, required: true}
+      usb_tether_module: {type: boolean, required: true}
+      enable_vpnhide: {type: boolean, required: true}
+      clean_build: {type: boolean, required: true}
+      debug: {type: boolean, required: true}
+      artifact_days: {type: number, required: true}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build
+    timeout-minutes: 90
+    runs-on: ubuntu-24.04
+    # Upstream code runs here, so this job must not be able to change the repo.
+    permissions:
+      contents: read
+    outputs:
+      packed: ${{ steps.caches.outputs.packed }}
+    env:
+      OP_TOTAL_DEVICES: ${{ inputs.device_count }}
+    steps:
+      - name: 📥 Checkout Code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: 🧹 Emergency Disk Cleanup
+        if: ${{ fromJSON(inputs.kernel).disk_cleanup }}
+        uses: ./.github/actions/disk-cleanup
+
+      - name: Watch free disk
+        run: nohup bash -c 'while :; do df -B1M --output=avail / | tail -n1; sleep 2; done' >"$HOME/.disk-avail" 2>/dev/null &
+
+      - name: Install Minimal Dependencies
+        run: |
+          set -euo pipefail
+          echo "::group::Install dependencies"
+          APT_OPTS="-o Acquire::Retries=3 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=120"
+          apt_try() {
+            n=0
+            until timeout 300 sudo DEBIAN_FRONTEND=noninteractive apt-get $APT_OPTS "$@"; do
+              n=$((n+1))
+              if [ "$n" -ge 3 ]; then
+                echo "::error::apt-get $1 failed after $n attempts"
+                if [ "$1" = install ]; then
+                  echo "apt sources on this runner:"
+                  grep -rhsE '^(deb |URIs:|Suites:)' /etc/apt/sources.list /etc/apt/sources.list.d/ || true
+                fi
+                return 1
+              fi
+              echo "apt-get $1 failed or stalled, retry $n/3"
+              sleep 15
+              # "update" can succeed and still leave no Ubuntu packages listed, so refresh before retrying an install.
+              if [ "$1" = install ]; then
+                timeout 300 sudo DEBIAN_FRONTEND=noninteractive apt-get $APT_OPTS update -qq || true
+              fi
+            done
+          }
+          # The runner image ships third-party apt sources (Chrome, Microsoft)
+          # that this build needs nothing from -- every package below is Ubuntu's.
+          # apt-get update fails HARD when any one of them serves an index its own
+          # Release file disagrees with, and that is not transient, so the retry
+          # above cannot clear it: on 2026-09-09 Google published a Chrome index
+          # with a "Hash Sum mismatch" and every one of the 69 device jobs in a
+          # release run died here, before ccache, before the kernel, before KSU.
+          # Match on the host, not the filename: the image uses both .list and
+          # deb822 .sources, and the names have changed before.
+          for _src in /etc/apt/sources.list.d/*; do
+            [ -f "$_src" ] || continue
+            if grep -qE 'dl\.google\.com|packages\.microsoft\.com' "$_src"; then
+              echo "  dropping third-party apt source: $(basename "$_src")"
+              sudo rm -f "$_src"
+            fi
+          done
+          apt_try update -qq
+          apt_try install -y --no-install-recommends \
+            git curl ca-certificates build-essential clang lld flex bison \
+            libelf-dev libssl-dev libncurses-dev zlib1g-dev liblz4-tool \
+            libxml2-utils rsync unzip dwarves file python3 ccache jq bc dos2unix kmod libdw-dev elfutils pigz
+          sudo apt-get clean
+          echo "✅ Dependencies installed"
+          echo "::endgroup::"
+
+      - name: Get prebuilt ccache (downloaded once by prepare_ccache)
+        uses: actions/download-artifact@v8
+        with:
+          name: ccache-binary-${{ inputs.ksu_type }}
+          path: ccache-dl
+        continue-on-error: true
+
+      - name: Install ccache (ECS by cctv18, shared via artifact)
+        run: |
+          set -uo pipefail
+          echo "::group::Install ccache"
+          if [ -s ccache-dl/ccache ]; then
+            sudo cp -f ccache-dl/ccache /usr/bin/ccache
+            sudo chmod +x /usr/bin/ccache
+            echo "✅ installed custom ccache from shared artifact"
+          else
+            echo "::warning::shared ccache artifact unavailable; using apt ccache"
+          fi
+          rm -rf ccache-dl
+          echo "[DEBUG] Ccache version : $(ccache --version | head -1)"
+          echo "::endgroup::"
+
+      - name: ♻️ Configure ccache (bounded)
+        run: |
+          echo "::group::Configure ccache environment"
+          set -euo pipefail
+          if command -v ccache >/dev/null 2>&1; then
+            CACHE_DIR="${{ github.workspace }}/.ccache"
+            CCACHE_LOG="${{ github.workspace }}/ccache.log"
+            mkdir -p "$CACHE_DIR"
+            
+            SETTINGS=(
+              "CCACHE_DIR=$CACHE_DIR"
+              "CCACHE_MAXSIZE=12G"
+              "CCACHE_COMPILERCHECK=content"
+              "CCACHE_BASEDIR=${GITHUB_WORKSPACE}"
+              "CCACHE_NOHASHDIR=true"
+              "CCACHE_IGNOREOPTIONS=--sysroot*"
+              "CCACHE_COMPRESSION=true"
+              "CCACHE_COMPRESSION_LEVEL=3"
+              "CCACHE_DIRECT=true"
+              "CCACHE_FILE_CLONE=true"
+              "CCACHE_NOINODECACHE=true"
+              "CCACHE_IS_KERNEL_COMPILING=true"
+              "CCACHE_UMASK=002"
+              "CCACHE_SLOPPINESS=file_macro,time_macros,pch_defines,system_headers,locale"
+            )
+            
+            for setting in "${SETTINGS[@]}"; do
+              export "$setting"
+              echo "$setting" >> "$GITHUB_ENV"
+            done
+            
+            if [ "${{ inputs.debug }}" == "true" ]; then
+              export "CCACHE_LOGFILE=$CCACHE_LOG"
+              echo "CCACHE_LOGFILE=$CCACHE_LOG" >> "$GITHUB_ENV"
+            fi
+            
+            if ccache --help 2>&1 | grep -q 'depend_mode'; then
+              export CCACHE_DEPEND=true
+              echo "CCACHE_DEPEND=true" >> "$GITHUB_ENV"
+            fi
+            
+            echo "✅ ccache configured successfully"
+            echo "Current ccache configuration:"
+            ccache -p
+          else
+            echo "ccache not found, skipping configuration."
+          fi
+          echo "::endgroup::"
+
+      - name: 🧹 Prepare op_config_json (without KSU fields)
+        id: prepare_config
+        shell: bash
+        run: |
+          echo "config_json=$(jq -nc --argjson m '${{ inputs.kernel }}' '$m | del(.ksu_type, .ksu_hash, .ksu_resolved_hash, .susfs_sha)')" >> "$GITHUB_OUTPUT"
+
+      - name: 🔨 Build Kernel
+        id: build
+        uses: ./.github/actions/build-kernel
+        with:
+          op_config_json: ${{ steps.prepare_config.outputs.config_json }}
+          ksu_type: ${{ inputs.ksu_type }}
+          ksu_branch_or_hash: ${{ inputs.ksu_branch_or_hash }}
+          optimize_level: ${{ fromJSON(inputs.kernel).bare && 'O2' || inputs.optimize_level }}
+          enable_mlgo: ${{ inputs.enable_mlgo && !fromJSON(inputs.kernel).bare }}
+          enable_afdo: ${{ inputs.enable_afdo }}
+          build_timestamp: ${{ inputs.build_timestamp }}
+          enable_adios: ${{ inputs.enable_adios && !fromJSON(inputs.kernel).bare }}
+          rekernel_module: ${{ inputs.rekernel_module }}
+          amneziawg_module: ${{ inputs.amneziawg_module }}
+          usb_tether_module: ${{ inputs.usb_tether_module }}
+          enable_bore: ${{ inputs.enable_bore && !fromJSON(inputs.kernel).bare }}
+          bore_default_on: ${{ inputs.bore_default_on }}
+          susfs_ref: ${{ inputs.susfs_ref }}
+          nomount_ref: ${{ inputs.nomount_ref }}
+          patches_ref: ${{ inputs.patches_ref }}
+          enable_vpnhide: ${{ inputs.enable_vpnhide }}
+          vpnhide_ref: ${{ inputs.vpnhide_ref }}
+          clean: ${{ inputs.clean_build }}
+          debug: ${{ inputs.debug }}
+          artifact_days: ${{ inputs.artifact_days }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Note what the save job has to collect
+        id: caches
+        if: always()
+        run: echo "packed=${CACHE_PACKED:-false}" >> "$GITHUB_OUTPUT"
+
+      - name: 📊 Build statistics
+        id: build-stat
+        if: always()
+        run: |
+          echo "::group::Build Statistics"
+          
+          echo "Device: ${{ fromJSON(inputs.kernel).model }}"
+          echo "OS Version: ${{ fromJSON(inputs.kernel).os_version }}"
+          echo "Kernel: ${{ fromJSON(inputs.kernel).android_version }}-${{ fromJSON(inputs.kernel).kernel_version }}"
+          echo "Status: ${{ job.status }}"
+          
+          if [ "${{ steps.build.outcome }}" = "success" ]; then
+            echo ""
+            echo "✅ Build completed successfully"
+            echo ""
+            echo "Outputs:"
+            echo "  - Kernel: ${{ steps.build.outputs.kernel_version }}"
+            echo "  - ${{ inputs.ksu_type }}: v${{ steps.build.outputs.ksu_version }}"
+            echo "  - SUSFS: ${{ steps.build.outputs.susfs_version || 'off' }}"
+            echo "  - Build time: ${{ steps.build.outputs.build_time }}s"
+            
+            if [ "${{ inputs.clean_build }}" != "true" ]; then
+              echo "  - ccache hit rate: ${{ steps.build.outputs.ccache_hit_rate }}"
+              echo "  - ccache direct rate: ${{ steps.build.outputs.ccache_direct_rate }}"
+            else
+              echo "  - ccache: disabled (clean build)"
+            fi
+            
+            if [ -n "${{ steps.build.outputs.warnings }}" ]; then
+              echo "  - Warnings: ${{ steps.build.outputs.warnings }}"
+            fi
+          else
+            echo "❌ Build failed"
+          fi
+          
+          echo "::endgroup::"
+
+      - name: 📝 Job summary
+        if: always()
+        run: |
+          cat >> $GITHUB_STEP_SUMMARY << EOF
+          
+          ### ${{ fromJSON(inputs.kernel).model }} (${{ fromJSON(inputs.kernel).os_version }}) - ${{ job.status == 'success' && '✅ Success' || '❌ Failed' }}
+          
+          **Kernel:** ${{ fromJSON(inputs.kernel).android_version }}-${{ fromJSON(inputs.kernel).kernel_version }}
+          EOF
+          
+          
+          if [ "${{ steps.build.outcome }}" = "success" ]; then
+            cat >> $GITHUB_STEP_SUMMARY << EOF
+          | Metric | Value |
+          |--------|-------|
+          | **Kernel** | ${{ steps.build.outputs.kernel_version }} |
+          EOF
+            cat >> $GITHUB_STEP_SUMMARY << EOF
+          | **${{ inputs.ksu_type }}** | v${{ steps.build.outputs.ksu_version }} |
+          EOF
+            if [ -n "${{ steps.build.outputs.susfs_version }}" ]; then
+              echo "| **SUSFS** | ${{ steps.build.outputs.susfs_version }} |" >> $GITHUB_STEP_SUMMARY
+            fi
+          cat >> $GITHUB_STEP_SUMMARY << EOF
+          | **Build Time** | ${{ steps.build.outputs.build_time }}s |
+          EOF
+            
+            if [ "${{ inputs.clean_build }}" != "true" ]; then
+              cat >> $GITHUB_STEP_SUMMARY << EOF
+          | **ccache Hit Rate** | ${{ steps.build.outputs.ccache_hit_rate }} |
+          | **ccache Direct Rate** | ${{ steps.build.outputs.ccache_direct_rate }} |
+          EOF
+            fi
+            
+            if [ -n "${{ steps.build.outputs.warnings }}" ]; then
+              echo "| **Warnings** | ${{ steps.build.outputs.warnings }} |" >> $GITHUB_STEP_SUMMARY
+            fi
+
+            if [ -n "${{ steps.build.outputs.cve_backports }}" ]; then
+              echo "| **🛡️ CVE backports** | ${{ steps.build.outputs.cve_backports }} |" >> $GITHUB_STEP_SUMMARY
+            fi
+            if [ -n "${{ steps.build.outputs.bore }}" ]; then
+              echo "| **🧠 BORE** | ${{ steps.build.outputs.bore }} |" >> $GITHUB_STEP_SUMMARY
+            fi
+            if [ -n "${{ steps.build.outputs.adios }}" ]; then
+              echo "| **💾 ADIOS** | ${{ steps.build.outputs.adios }} |" >> $GITHUB_STEP_SUMMARY
+            fi
+            kmi="${{ steps.build.outputs.kmi_check || env.KMI_SUMMARY }}"
+            if [ -n "$kmi" ]; then
+              echo "| **🧬 KMI check (${{ fromJSON(inputs.kernel).model }})** | $kmi |" >> $GITHUB_STEP_SUMMARY
+            fi
+            
+            cat >> $GITHUB_STEP_SUMMARY << EOF
+          
+          **Image SHA256:** \`${{ steps.build.outputs.image_sha256 }}\`
+          **AnyKernel3 Zip SHA256:** \`${{ steps.build.outputs.zip_sha256 }}\`
+          EOF
+          fi
+
+      - name: 🧹 Final cleanup and space report
+        if: always()
+        run: |
+          echo "::group::Cleanup"
+          
+          sudo rm -rf "$GITHUB_WORKSPACE/out" || true
+          sudo rm -rf "$GITHUB_WORKSPACE/build" || true
+          sudo rm -rf "$GITHUB_WORKSPACE/kernel/out" || true
+          sudo rm -rf "$GITHUB_WORKSPACE/.repo" || true
+          sudo rm -rf /tmp/* || true
+          
+          if command -v ccache >/dev/null 2>&1; then
+            echo ""
+            echo "📊 ccache statistics after build:"
+            ccache -s
+            echo ""
+            echo "💾 ccache preserved for next build"
+          fi
+          
+          echo ""
+          echo "💽 Final disk usage:"
+          df -h /
+          [ ! -s "$HOME/.disk-avail" ] || sort -n "$HOME/.disk-avail" | head -n1 | awk '{printf "Lowest free disk on /: %.1f GiB\n", $1/1024}'
+          
+          echo "::endgroup::"
+
+  save:
+    name: save caches
+    needs: build
+    # Only the next build's speed depends on it.
+    if: ${{ !cancelled() && !startsWith(github.ref_name, 'test') }}
+    continue-on-error: true
+    permissions:
+      contents: write
+      actions: write
+    runs-on: ubuntu-24.04
+    # A release waits for this job, so each step has its own limit.
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Same as in the build action. A key also finds longer ones: "-end" keeps 6.1 from taking 6.1-MTK.
+      HANDOVER: handover-${{ github.run_id }}-${{ inputs.ksu_type }}-${{ fromJSON(inputs.kernel).model }}-end
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Take the caches from the build
+        id: take
+        if: ${{ needs.build.outputs.packed == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/cache/restore@v6
+        with:
+          path: cache-out
+          key: ${{ env.HANDOVER }}
+
+      - name: Tell if they are gone
+        if: ${{ needs.build.outputs.packed == 'true' && steps.take.outputs.cache-hit != 'true' }}
+        run: echo "::warning::the build packed its caches but they did not arrive here, nothing saved"
+
+      - name: Save them
+        if: ${{ steps.take.outputs.cache-hit == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          KSU_TYPE: ${{ inputs.ksu_type }}
+          MODEL: ${{ fromJSON(inputs.kernel).model }}
+          OS_VERSION: ${{ fromJSON(inputs.kernel).os_version }}
+          KERNEL: ${{ fromJSON(inputs.kernel).android_version }}-${{ fromJSON(inputs.kernel).kernel_version }}
+        run: |
+          gh cache delete "$HANDOVER" --repo "$GITHUB_REPOSITORY" || true
+          bash .github/scripts/save_caches.sh
+
+      - name: Mirror new sources
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          MANIFEST: ${{ fromJSON(inputs.kernel).manifest }}
+        run: python3 .github/scripts/mirror_sources.py "manifests/$MANIFEST"
