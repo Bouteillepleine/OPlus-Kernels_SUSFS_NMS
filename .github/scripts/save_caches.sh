@@ -5,7 +5,9 @@
 set -euo pipefail
 : "${KSU_TYPE:?}" "${MODEL:?}" "${OS_VERSION:?}" "${KERNEL:?}" "${GITHUB_REPOSITORY:?}"
 here=$(cd "$(dirname "$0")" && pwd)
-MAX=${MAX:-1500000000}
+MAX=${MAX:-200000000}
+# A release waits for this job. Ends before the step's own limit, so a half saved cache can still be removed.
+export END=$(($(date +%s) + ${LIMIT:-540}))
 model=${MODEL//./\\.} kernel="${KERNEL//./\\.}(\\.[0-9]+)?"
 
 ensure_release() {
@@ -24,12 +26,23 @@ ensure_release() {
 }
 
 upload() {
-  local try
+  local try left
   for try in 1 2 3 4; do
-    timeout 5m gh release upload "$1" "$2" --clobber --repo "$GITHUB_REPOSITORY" && return 0
-    sleep $((try * 15))
+    left=$((END - $(date +%s)))
+    [ "$left" -gt 0 ] || return 1
+    timeout "$((left < 420 ? left : 420))" gh release upload "$1" "$2" --clobber --repo "$GITHUB_REPOSITORY" && return 0
+    sleep $((try * 5))
   done
   return 1
+}
+export -f upload
+
+# Delete every file of one cache, however it was split.
+drop() {
+  local old
+  { gh release view "$1" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' || true; } | while IFS= read -r old; do
+    case "$old" in "$2" | "$2".part[a-z][a-z]) gh release delete-asset "$1" "$old" --repo "$GITHUB_REPOSITORY" --yes </dev/null || true ;; esac
+  done
 }
 
 bad=0
@@ -48,17 +61,18 @@ for f in cache-out/*; do
   echo "$bucket: $name ($(du -h "$f" | cut -f1))"
   ensure_release "$bucket" || { echo "::warning::no $bucket release, $name not saved"; continue; }
   # A copy that was split differently would sit next to the new one.
-  { gh release view "$bucket" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' || true; } | while IFS= read -r old; do
-    case "$old" in "$name" | "$name".part[a-z][a-z]) gh release delete-asset "$bucket" "$old" --repo "$GITHUB_REPOSITORY" --yes </dev/null || true ;; esac
-  done
+  drop "$bucket" "$name"
   parts=("$f")
   if [ "$(stat -c%s "$f")" -gt "$MAX" ]; then
     split -b "$MAX" -a 2 "$f" "$f.part"
     parts=("$f".part??)
   fi
-  saved=true
-  for p in "${parts[@]}"; do upload "$bucket" "$p" || { saved=false; break; }; done
-  if [ "$saved" = false ]; then echo "::warning::$name was not uploaded"; continue; fi
+  # 5 parts at once: a slow connection holds up its own part only.
+  if ! printf '%s\0' "${parts[@]}" | xargs -0 -P5 -I{} bash -c 'upload "$0" "$1"' "$bucket" {}; then
+    drop "$bucket" "$name"
+    echo "::warning::$name was not uploaded"
+    continue
+  fi
   key=${name#cache-}
   BUCKET=$bucket PREFIX=$prefix CURRENT=${key%.tzst} KEEP=$keep bash "$here/prune_cache.sh" || echo "::warning::old $bucket keys were not pruned"
 done

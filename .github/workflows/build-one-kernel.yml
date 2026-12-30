@@ -377,7 +377,7 @@ jobs:
       - name: Save them
         if: ${{ steps.take.outputs.cache-hit == 'true' }}
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 10
         env:
           KSU_TYPE: ${{ inputs.ksu_type }}
           MODEL: ${{ fromJSON(inputs.kernel).model }}

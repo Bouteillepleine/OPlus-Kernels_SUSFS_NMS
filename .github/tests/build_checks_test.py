@@ -277,23 +277,32 @@ git -c user.name=t -c user.email=t@t commit -qm a""", shell=True, check=True)
 
 # The save job takes only the caches of its own kernel and manager.
 with tempfile.TemporaryDirectory() as w:
-    env = {"PATH": fake(w + "/bin", gh=f'echo "$*" >> {w}/log; case "$*" in *isDraft*) echo false;; esac', sleep=""), "GITHUB_REPOSITORY": "o/r", "MAX": "3000",
-           "GITHUB_WORKSPACE": w, "GITHUB_ENV": w + "/env", "KSU_TYPE": "KSUN", "MODEL": "OPlus-6.1", "OS_VERSION": "A16", "KERNEL": "android14-6.1"}
+    env = {"PATH": fake(w + "/bin", gh=f'echo "$*" >> {w}/log; case "$*" in *isDraft*) echo false;; *"json assets"*) cat {w}/there;; *"release upload"*$BREAK*) exit 1;; esac', sleep=""), "GITHUB_REPOSITORY": "o/r",
+           "MAX": "3000", "BREAK": "nothing", "GITHUB_WORKSPACE": w, "GITHUB_ENV": w + "/env", "KSU_TYPE": "KSUN", "MODEL": "OPlus-6.1", "OS_VERSION": "A16", "KERNEL": "android14-6.1"}
 
-    def save(case, key, sent, says="", size=2000):
+    def save(case, key, sent, says="", size=2000, there=(), gone=()):
         shutil.rmtree(w + "/cache-out", ignore_errors=True)
         shutil.rmtree(w + "/c", ignore_errors=True)
         open(w + "/log", "w").close()
+        open(w + "/there", "w").write("".join(n + "\n" for n in there))
         os.makedirs(w + "/c")
         open(w + "/c/f", "wb").write(os.urandom(size))
         run(["bash", S + "/pack_cache.sh", "c", key, "3"], env, cwd=w)
         rc, log = run(["bash", S + "/save_caches.sh"], env, cwd=w)
-        ups = [line.split()[3].split("/")[-1] for line in open(w + "/log") if line.startswith("release upload")]
-        check((rc == 0) == bool(sent) and ups == sent and says in log, f"save: {case}", f"{log}\n{ups}")
+        did = [line.split() for line in open(w + "/log")]
+        ups = sorted({c[3].split("/")[-1] for c in did if c[:2] == ["release", "upload"]})
+        dels = [c[3] for c in did if c[:2] == ["release", "delete-asset"]]
+        pruned = any(c[0] == "api" for c in did)
+        check((rc == 0) == bool(sent) and ups == sent and says in log and dels == list(gone) and pruned == (not says), f"save: {case}", f"{log}\n{ups}\n{dels}")
 
     mine = "KSUN-v4-OPlus-6.1-A16-android14-6.1.157-0a1b2c3d-4f5c349b"
     save("its own ccache is saved", mine, [f"cache-{mine}.tzst"])
     save("a big one is saved in parts", mine, [f"cache-{mine}.tzst.part{p}" for p in ("aa", "ab")], size=4000)
+    old, half = [f"cache-{mine}.tzst"], [f"cache-{mine}.tzst.part{p}" for p in ("aa", "ab")]
+    save("the same cache in one piece goes first", mine, half, size=4000, there=old + ["cache-other.tzst"], gone=old)
+    env["BREAK"] = "partab"
+    save("a half saved one is removed again", mine, half, "was not uploaded", size=4000, there=half[:1], gone=half[:1] * 2)
+    env["BREAK"] = "nothing"
     save("its own ThinLTO cache is saved", "lto-v1-KSUN-OPlus-6.1-A16-android14-6.1.157", ["cache-lto-v1-KSUN-OPlus-6.1-A16-android14-6.1.157.tzst"])
     for case, key in (("another manager's", mine.replace("KSUN", "KSU")), ("another kernel's", mine.replace("6.1-A16", "6.1-MTK-A16")), ("a compiler's", "clang-r416183c")):
         save(case + " name is refused", key, [], "refused")
