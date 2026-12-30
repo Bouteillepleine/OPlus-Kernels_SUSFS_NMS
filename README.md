@@ -60,7 +60,7 @@ If these kernels work well on your phone, a ⭐ star on this repo helps other pe
 Nobody has confirmed yet that the OnePlus 16 kernels start on a phone, so we need your help. They are the stock kernel with root, or with root and SUSFS, for the Chinese model (PYB110) on 17.0.2.301 or 302.
 
 1. You need an unlocked bootloader and a computer with fastboot. Back up your data and your own `boot.img` first.
-2. Read the OnePlus 16 part of the [release notes](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/releases), then flash the kernel with root only: `AK3_OPlus-6.18_….zip` with Kernel Flasher, or `boot_OPlus-6.18_….img` with fastboot.
+2. Open the newest [kernel release](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/releases?q=NMS) (click its title) and read its OnePlus 16 part, then flash the kernel with root only: `AK3_OPlus-6.18_….zip` with Kernel Flasher, or `boot_OPlus-6.18_….img` with fastboot.
 3. Stuck on the logo? The same release has the stock `boot.img` to go back, and its notes show how.
 4. [Tell us](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new) if it starts or not, with your firmware version, root manager and the file you used. Both answers help.
 
