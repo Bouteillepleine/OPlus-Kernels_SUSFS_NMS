@@ -4,7 +4,7 @@
   <default remote="clo-la" revision="dummy_revision" sync-c="true" sync-tags="false"/>
   <remote fetch="https://github.com/OnePlusOSS" name="origin"/>
   <remote fetch="https://github.com/Bouteillepleine" name="Bouteillepleine"/>
-  <project remote="Bouteillepleine" name="AnyKernel3" path="AnyKernel3" revision="d480659c5bdba6ea415542b785231b0bc780b540" upstream="refs/heads/universal"/>
+  <project remote="Bouteillepleine" name="AnyKernel3" path="AnyKernel3" revision="4fd3e899609dcfb36e4bf1038cf13ed0c46e128a" upstream="refs/heads/universal"/>
   <project remote="origin" name="android_kernel_oneplus_mt6897" path="kernel-6.1" revision="24a10d195a1ccb825dd4b6c616d186fcb3451240" upstream="refs/heads/oneplus/mt6897_b_16.0.0_nord_ce5">
     <linkfile dest="kernel_platform/common" src="."/>
   </project>
