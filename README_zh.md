@@ -1,7 +1,7 @@
 <div align="center">
 
 # OnePlus / OPPO / Realme / POCO Kernels
-### KSU / KSU_Next / BakaSU / SukiSU / FinaSU / SUSFS 2.4
+## KSU / KSU_Next / BakaSU / SukiSU / FinaSU / SUSFS 2.4
 
 [English](README.md) | **简体中文**
 
