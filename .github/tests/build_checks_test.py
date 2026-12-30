@@ -280,7 +280,7 @@ with tempfile.TemporaryDirectory() as w:
     env = {"PATH": fake(w + "/bin", gh=f'echo "$*" >> {w}/log; case "$*" in *isDraft*) echo false;; *"json assets"*) cat {w}/there;; *"release upload"*$BREAK*) exit 1;; esac', sleep=""), "GITHUB_REPOSITORY": "o/r",
            "MAX": "3000", "BREAK": "nothing", "GITHUB_WORKSPACE": w, "GITHUB_ENV": w + "/env", "KSU_TYPE": "KSUN", "MODEL": "OPlus-6.1", "OS_VERSION": "A16", "KERNEL": "android14-6.1"}
 
-    def save(case, key, sent, says="", size=2000, there=(), gone=()):
+    def save(case, key, sent, says="", size=2000, there=(), gone=(), ok=None):
         shutil.rmtree(w + "/cache-out", ignore_errors=True)
         shutil.rmtree(w + "/c", ignore_errors=True)
         open(w + "/log", "w").close()
@@ -293,7 +293,7 @@ with tempfile.TemporaryDirectory() as w:
         ups = sorted({c[3].split("/")[-1] for c in did if c[:2] == ["release", "upload"]})
         dels = [c[3] for c in did if c[:2] == ["release", "delete-asset"]]
         pruned = any(c[0] == "api" for c in did)
-        check((rc == 0) == bool(sent) and ups == sent and says in log and dels == list(gone) and pruned == (not says), f"save: {case}", f"{log}\n{ups}\n{dels}")
+        check((rc == 0) == (bool(sent) if ok is None else ok) and ups == sent and says in log and dels == list(gone) and pruned == (not says), f"save: {case}", f"{log}\n{ups}\n{dels}")
 
     mine = "KSUN-v4-OPlus-6.1-A16-android14-6.1.157-0a1b2c3d-4f5c349b"
     save("its own ccache is saved", mine, [f"cache-{mine}.tzst"])
@@ -303,6 +303,9 @@ with tempfile.TemporaryDirectory() as w:
     env["BREAK"] = "partab"
     save("a half saved one is removed again", mine, half, "was not uploaded", size=4000, there=half[:1], gone=half[:1] * 2)
     env["BREAK"] = "nothing"
+    env["LIMIT"] = "0"
+    save("the stored one stays when the time is up", mine, [], "no time left", there=old, ok=True)
+    del env["LIMIT"]
     save("its own ThinLTO cache is saved", "lto-v1-KSUN-OPlus-6.1-A16-android14-6.1.157", ["cache-lto-v1-KSUN-OPlus-6.1-A16-android14-6.1.157.tzst"])
     for case, key in (("another manager's", mine.replace("KSUN", "KSU")), ("another kernel's", mine.replace("6.1-A16", "6.1-MTK-A16")), ("a compiler's", "clang-r416183c")):
         save(case + " name is refused", key, [], "refused")

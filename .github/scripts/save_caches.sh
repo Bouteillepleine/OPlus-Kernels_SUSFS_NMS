@@ -31,18 +31,19 @@ upload() {
     left=$((END - $(date +%s)))
     [ "$left" -gt 0 ] || return 1
     timeout "$((left < 420 ? left : 420))" gh release upload "$1" "$2" --clobber --repo "$GITHUB_REPOSITORY" && return 0
+    [ $((END - $(date +%s))) -gt $((try * 5)) ] || return 1
     sleep $((try * 5))
   done
   return 1
 }
 export -f upload
 
-# Delete every file of one cache, however it was split.
+# Delete every file of one cache, however it was split. Short limits: this also runs when the time is up.
 drop() {
   local old
-  { gh release view "$1" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' || true; } | while IFS= read -r old; do
-    case "$old" in "$2" | "$2".part[a-z][a-z]) gh release delete-asset "$1" "$old" --repo "$GITHUB_REPOSITORY" --yes </dev/null || true ;; esac
-  done
+  { timeout 15 gh release view "$1" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' || true; } | while IFS= read -r old; do
+    case "$old" in "$2" | "$2".part[a-z][a-z]) printf '%s\0' "$old" ;; esac
+  done | xargs -0 -r -P5 -I{} timeout 10 gh release delete-asset "$1" {} --repo "$GITHUB_REPOSITORY" --yes || true
 }
 
 bad=0
@@ -60,6 +61,7 @@ for f in cache-out/*; do
   fi
   echo "$bucket: $name ($(du -h "$f" | cut -f1))"
   ensure_release "$bucket" || { echo "::warning::no $bucket release, $name not saved"; continue; }
+  [ $((END - $(date +%s))) -ge 60 ] || { echo "::warning::no time left, $name not saved, the stored one stays"; continue; }
   # A copy that was split differently would sit next to the new one.
   drop "$bucket" "$name"
   parts=("$f")
