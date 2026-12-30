@@ -1,0 +1,128 @@
+@@
+-name: Build and Release OnePlus Kernels (KernelSU Next)
++name: Build and Release OnePlus Kernels (FinaSU)
+@@
+-  • KSUN
++  • FINASU
+@@
+-    build-ksun-${{ inputs.caller_job && github.run_id || 'solo' }}-${{ inputs.make_release && 'release' || format('test-{0}-{1}-{2}{3}{4}{5}{6}{7}-{8}-{9}-{10}-{11}-{12}-{13}{14}{15}{16}{17}{18}', inputs.nomount_ref, inputs.optimize_level, inputs.enable_mlgo, inputs.enable_afdo, inputs.enable_adios, inputs.enable_bore, inputs.bore_default_on, inputs.enable_vpnhide, inputs.patches_ref, inputs.susfs_ref, inputs.ksu_options, inputs.vpnhide_ref, inputs.build_timestamp, inputs.clean_build, inputs.debug, inputs.rekernel_module, inputs.amneziawg_module, inputs.usb_tether_module, inputs.usb_adb_module) }}-${{ github.ref
++    build-finasu-${{ inputs.caller_job && github.run_id || 'solo' }}-${{ inputs.make_release && 'release' || format('test-{0}-{1}-{2}{3}{4}{5}{6}{7}-{8}-{9}-{10}-{11}-{12}-{13}{14}{15}{16}{17}{18}', inputs.nomount_ref, inputs.optimize_level, inputs.enable_mlgo, inputs.enable_afdo, inputs.enable_adios, inputs.enable_bore, inputs.bore_default_on, inputs.enable_vpnhide, inputs.patches_ref, inputs.susfs_ref, inputs.ksu_options, inputs.vpnhide_ref, inputs.build_timestamp, inputs.clean_build, inputs.debug, inputs.rekernel_module, inputs.amneziawg_module, inputs.usb_tether_module, inputs.usb_adb_module) }}-${{ github.ref
+@@
+-        description: 'Enter KernelSU Next build json. hash = pinned (the commit in .github/pins.json), a branch (dev) or a 40-char SHA. Pinned as a pair with susfs_ref -- override both or neither.'
++        description: 'Enter FinaSU build json. hash = pinned (the commit in .github/pins-finasu.json), or any branch, tag or sha in LyraVoid/FinaSU.'
+@@
+-        default: '[{"type":"KSUN","hash":"pinned"}]'
++        default: '[{"type":"FINASU","hash":"pinned"}]'
+@@
+-      susfs_ref:
+-        description: 'simonpunk/susfs4ksu ref to patch SUSFS into every kernel. pinned = the per-branch commits in .github/pins.json, auto = the tip of the gki branch matching each device, a branch/tag/40-char SHA picks one, off (also none or -1) = build without SUSFS. Resolved to one commit per branch before any job starts.'
+-        required: false
+-        type: string
+-        # Pinned with ksu_options as a pair: the KSUN susfs fix set keys on the enable patch, so a move on
+-        # either side can break it. Bump both pins together, once a test run on the new pair is green.
+-        default: pinned
+@@
+-        description: 'Enable ADIOS I/O scheduler support (5.10/5.15/6.1/6.6/6.12/6.18 kernels)'
++        description: 'Enable ADIOS I/O scheduler support (5.10/5.15/6.1/6.6/6.12 kernels)'
+@@
+-        description: 'Apply the KMI-safe BORE scheduler (6.18/6.12/6.6/6.1/5.15/5.10). ON by default.'
++        description: 'Apply the KMI-safe BORE scheduler (6.12/6.6/6.1/5.15/5.10). ON by default.'
+@@
++      susfs_ref:
++        description: 'simonpunk/susfs4ksu ref to patch SUSFS into every kernel. pinned = the per-branch commits in .github/pins-finasu.json, auto = the tip of the gki branch matching each device, a branch/tag/40-char SHA picks one, off (also none or -1) = build without SUSFS. Resolved to one commit per branch before any job starts.'
++        required: false
++        type: string
++        default: pinned
+@@
+-        description: 'soranerai/vpnhide_next_backend ref for the in-tree VPNHide backend. pinned = the commit in .github/pins.json (default, so a rebuild patches in the same revision), or any branch, tag or 40-char sha. Pins the revision only; it does not enable anything.'
++        description: 'soranerai/vpnhide_next_backend ref for the in-tree VPNHide backend. pinned = the commit in .github/pins-finasu.json (default, so a rebuild patches in the same revision), or any branch, tag or 40-char sha. Pins the revision only; it does not enable anything.'
+@@
+-        description: "Enter KernelSU Next build json. hash = pinned (the commit in .github/pins.json), a branch (dev) or a 40-char SHA. Pinned as a pair with susfs_ref -- override both or neither."
+-        required: false
+-        type: string
+-        default: "[{\"type\":\"KSUN\",\"hash\":\"pinned\"}]"
++        description: "Enter FinaSU build json. hash = pinned (the commit in .github/pins-finasu.json), or any branch, tag or sha in LyraVoid/FinaSU."
++        required: false
++        type: string
++        default: "[{\"type\":\"FINASU\",\"hash\":\"pinned\"}]"
+@@
+-      susfs_ref:
+-        description: "simonpunk/susfs4ksu ref to patch SUSFS into every kernel. pinned = the per-branch commits in .github/pins.json, auto = the tip of the gki branch matching each device, a branch/tag/40-char SHA picks one, off (also none or -1) = build without SUSFS. Resolved to one commit per branch before any job starts."
+-        required: false
+-        type: string
+-        default: "pinned"
+@@
+-        description: "Enable ADIOS I/O scheduler support (5.10/5.15/6.1/6.6/6.12/6.18 kernels)"
++        description: "Enable ADIOS I/O scheduler support (5.10/5.15/6.1/6.6/6.12 kernels)"
+@@
+-        description: "Apply the KMI-safe BORE scheduler (6.18/6.12/6.6/6.1/5.15/5.10). ON by default."
++        description: "Apply the KMI-safe BORE scheduler (6.12/6.6/6.1/5.15/5.10). ON by default."
+@@
++      susfs_ref:
++        description: "simonpunk/susfs4ksu ref to patch SUSFS into every kernel. pinned = the per-branch commits in .github/pins-finasu.json, auto = the tip of the gki branch matching each device, a branch/tag/40-char SHA picks one, off (also none or -1) = build without SUSFS. Resolved to one commit per branch before any job starts."
++        required: false
++        type: string
++        default: "pinned"
+@@
+-        description: "soranerai/vpnhide_next_backend ref for the in-tree VPNHide backend. pinned = the commit in .github/pins.json (default, so a rebuild patches in the same revision), or any branch, tag or 40-char sha. Pins the revision only; it does not enable anything."
++        description: "soranerai/vpnhide_next_backend ref for the in-tree VPNHide backend. pinned = the commit in .github/pins-finasu.json (default, so a rebuild patches in the same revision), or any branch, tag or 40-char sha. Pins the revision only; it does not enable anything."
+@@
+-          if [ "$(jq -r 'map(.type) | join(",")' <<<"$ksu_options_normalized")" != KSUN ]; then
+-            echo "::error::ksu_options must hold exactly one entry, of type KSUN"
++          if [ "$(jq -r 'map(.type) | join(",")' <<<"$ksu_options_normalized")" != FINASU ]; then
++            echo "::error::ksu_options must hold exactly one entry, of type FINASU"
+@@
+-            ksu_pin_sha="$(jq -r '.ksu.sha' .github/pins.json)"
+-            [[ "$ksu_pin_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::.github/pins.json ksu.sha is not a commit sha"; exit 1; }
+-            ksu_options_normalized="$(jq -c --arg r "$(jq -r '.ksu.ref' .github/pins.json)" '.[0].hash = $r' <<<"$ksu_options_normalized")"
++            ksu_pin_sha="$(jq -r '.ksu.sha' .github/pins-finasu.json)"
++            [[ "$ksu_pin_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::.github/pins-finasu.json ksu.sha is not a commit sha"; exit 1; }
++            ksu_options_normalized="$(jq -c --arg r "$(jq -r '.ksu.ref' .github/pins-finasu.json)" '.[0].hash = $r' <<<"$ksu_options_normalized")"
+@@
+-            vpnhide_sha="$(jq -r '.vpnhide.sha // empty' .github/pins.json)"
+-            [[ "$vpnhide_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::.github/pins.json vpnhide.sha is not a commit sha"; exit 1; }
++            vpnhide_sha="$(jq -r '.vpnhide.sha // empty' .github/pins-finasu.json)"
++            [[ "$vpnhide_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::.github/pins-finasu.json vpnhide.sha is not a commit sha"; exit 1; }
+@@
+-          
++
+@@
+-          KSU_REPO_OWNER="KernelSU-Next"
+-          KSU_REPO_NAME="KernelSU-Next"
++          KSU_REPO_OWNER="LyraVoid"
++          KSU_REPO_NAME="FinaSU"
+@@
+-            RESULT=$(gh api graphql -f query="$QUERY" -f owner="$KSU_REPO_OWNER" -f name="$KSU_REPO_NAME" -f headRef="$HEAD_REF" -f tagRef="$TAG_REF" -f objRef="$ksu_ref" 2>/dev/null) || EXIT_CODE=$?
+-            
++            RESULT=$(gh api graphql -f query="$QUERY" -f owner="$KSU_REPO_OWNER" -f name="$KSU_REPO_NAME" -f headRef="$HEAD_REF" -f tagRef="$TAG_REF" -f objRef="$ksu_ref^{commit}" 2>/dev/null) || EXIT_CODE=$?
++
+@@
+-                ref="$(jq -r --arg b "$branch" '.susfs[$b] // empty' .github/pins.json)"
+-                [ -n "$ref" ] || { echo "::error::.github/pins.json has no susfs commit for $branch"; exit 1; }
++                ref="$(jq -r --arg b "$branch" '.susfs[$b] // empty' .github/pins-finasu.json)"
++                [ -n "$ref" ] || { echo "::error::.github/pins-finasu.json has no susfs commit for $branch"; exit 1; }
+@@
+-          cp matrix.json matrix-KSUN.json
++          cp matrix.json matrix-FINASU.json
+@@
+-          name: matrix-KSUN.json
+-          path: matrix-KSUN.json
++          name: matrix-FINASU.json
++          path: matrix-FINASU.json
+@@
+-          jq -n '(env.PLAN | fromjson) as $p | {manager: "ksun", kernels: ($p.count | tonumber), inputs: (env.INPUTS | fromjson),
++          jq -n '(env.PLAN | fromjson) as $p | {manager: "finasu", kernels: ($p.count | tonumber), inputs: (env.INPUTS | fromjson),
+@@
+-                      nomount_tag: ($p.nomount_tag // ""), susfs_version: $p.susfs_version, patches_ref: $p.patches_ref}}' > release-KSUN.json
++                      nomount_tag: ($p.nomount_tag // ""), susfs_version: $p.susfs_version, patches_ref: $p.patches_ref}}' > release-FINASU.json
+@@
+-          name: release-KSUN.json
+-          path: release-KSUN.json
++          name: release-FINASU.json
++          path: release-FINASU.json
+@@
+-          name: ccache-binary-KSUN
++          name: ccache-binary-FINASU
+@@
+-      manager: ksun
++      manager: finasu

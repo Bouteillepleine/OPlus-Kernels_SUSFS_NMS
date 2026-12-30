@@ -1,0 +1,338 @@
+name: Build and Release OnePlus Kernels (all root managers)
+
+run-name: >-
+  ${{ inputs.op_target_model != '' && inputs.op_target_model || inputs.op_model }}
+  • ${{ inputs.ksun && inputs.ksu && inputs.sukisu && inputs.bakasu && inputs.finasu && 'all root managers' || format('{0}{1}{2}{3}{4}', inputs.ksun && 'KSUN ' || '', inputs.ksu && 'KSU ' || '', inputs.sukisu && 'SukiSU ' || '', inputs.bakasu && 'BakaSU ' || '', inputs.finasu && 'FinaSU' || '') }}
+  • ${{ inputs.build_timestamp != '' && inputs.build_timestamp || 'auto timestamp' }}
+  ${{ inputs.optimize_level != 'O2' && format('• {0}', inputs.optimize_level) || '' }}
+  ${{ !inputs.enable_mlgo && '• no MLGO' || '' }}
+  ${{ !inputs.enable_afdo && '• no AutoFDO' || '' }}
+  ${{ !inputs.enable_adios && '• no ADIOS' || '' }}
+  ${{ !inputs.enable_bore && '• no BORE' || !inputs.bore_default_on && '• BORE off at boot' || '' }}
+  ${{ inputs.enable_vpnhide && '• VPNHide' || '' }}
+  ${{ inputs.patches_ref != 'pinned' && format('• patches {0}', inputs.patches_ref) || '' }}
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: >-
+    build-all-${{ inputs.make_release && 'release' || format('test-{0}-{1}{2}{3}{4}-{5}-{6}{7}{8}{9}{10}{11}-{12}-{13}-{14}-{15}-{16}{17}{18}{19}', inputs.nomount_ref, inputs.ksun, inputs.ksu, inputs.sukisu, inputs.bakasu, inputs.optimize_level, inputs.enable_mlgo, inputs.enable_afdo, inputs.enable_adios, inputs.enable_bore, inputs.bore_default_on, inputs.enable_vpnhide, inputs.patches_ref, inputs.vpnhide_ref, inputs.clean_build, inputs.build_timestamp, inputs.finasu, inputs.amneziawg_module, inputs.usb_tether_module, inputs.usb_adb_module) }}-${{ github.ref }}-${{ inputs.op_target_model || inputs.op_model }}
+  cancel-in-progress: ${{ !inputs.make_release }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      make_release:
+        description: "Create a release with every ticked manager's ZIPs and APKs (one manager ticked = that manager's own release)"
+        required: true
+        type: boolean
+        default: false
+      ksun:
+        description: "Build KernelSU Next"
+        required: false
+        type: boolean
+        default: true
+      ksu:
+        description: "Build KernelSU"
+        required: false
+        type: boolean
+        default: true
+      sukisu:
+        description: "Build SukiSU Nova"
+        required: false
+        type: boolean
+        default: true
+      bakasu:
+        description: "Build BakaSU"
+        required: false
+        type: boolean
+        default: true
+      finasu:
+        description: "Build FinaSU"
+        required: false
+        type: boolean
+        default: true
+      mirror_toolchains:
+        description: "Force toolchain sync before build — REQUIRED on the first run to populate the toolchain cache (auto-on for releases; ~99% of later test runs do not need it)"
+        required: false
+        type: boolean
+        default: false
+      op_model:
+        description: "Select the OnePlus kernels to build"
+        required: true
+        type: choice
+        options:
+          - All
+          - android17-6.18
+          - android16-6.12
+          - android15-6.6
+          - android14-6.1
+          - android13-5.15
+          - android12-5.10
+        default: "All"
+      op_target_model:
+        description: "Optional exact/prefix model, or a comma-separated list: OPlus-6.1, or \"OPlus-6.12-GEN5,OPlus-6.12-GEN6\". Case-sensitive. Empty = all."
+        required: false
+        type: string
+        default: ""
+      optimize_level:
+        description: "Compiler optimization level"
+        required: true
+        type: choice
+        options:
+          - O2
+          - O3
+        default: "O2"
+      enable_mlgo:
+        description: "MLGO (ML-guided register allocation). ON by default; compile-time flag on targets."
+        required: false
+        type: boolean
+        default: true
+      enable_afdo:
+        description: "AutoFDO (AOSP profile-guided codegen). ON by default."
+        required: false
+        type: boolean
+        default: true
+      build_timestamp:
+        description: "Custom kernel build timestamp for uname -a, applied to EVERY device (e.g. \"Fri Dec 5 02:05:55 UTC 2025\"). Leave empty to use each model's own stock timestamp from its config (ktimestamp), falling back to the current time."
+        required: false
+        type: string
+        default: ""
+      clean_build:
+        description: "Clean build (no ccache)"
+        required: false
+        type: boolean
+        default: false
+      enable_adios:
+        description: "Enable ADIOS I/O scheduler support (5.10/5.15/6.1/6.6/6.12/6.18 kernels)"
+        required: false
+        type: boolean
+        default: true
+      enable_bore:
+        description: "Apply the KMI-safe BORE scheduler (6.18/6.12/6.6/6.1/5.15/5.10). ON by default."
+        required: false
+        type: boolean
+        default: true
+      bore_default_on:
+        description: "Start BORE active (sched_bore=1). ON by default."
+        required: false
+        type: boolean
+        default: true
+      usb_tether_module:
+        description: "Internet from another Android phone or 4G stick over USB (RNDIS), optional module: also build it as a KSU module (UsbTether_<device>_*.zip) and attach it to the release."
+        required: false
+        type: boolean
+        default: false
+      usb_adb_module:
+        description: "USB debugging that turns off when the phone is unplugged or on a charger, and comes back on a PC, optional module: also attach it (UsbAdbGate_*.zip, one for all devices). It does not change the kernel."
+        required: false
+        type: boolean
+        default: false
+      nomount_ref:
+        description: "NoMount-Suite ref for the Prism engine src + patches. release = the latest published NoMount-Suite release (default), so the kernels and the attached Suite module match, or a branch, tag or 40-char sha. The engine ships inside the Suite repo, under hookless/."
+        required: false
+        type: string
+        default: "release"
+      enable_vpnhide:
+        description: "Patch the VPNHide in-tree backend into this build (off by default). Needs soranerai's daemon + LSPosed app on the phone to hide anything, and adds a fixed /dev/vpnhide_ctrl node any app can stat. Refused on a release run -- set \"vpnhide\": true in the device configs instead, so the release notes can report it per device."
+        required: false
+        type: boolean
+        default: false
+      amneziawg_module:
+        description: "Also build AmneziaWG as a KSU module (AmneziaWG_<device>_*.zip) and attach it to the release. Gives the AmneziaWG app its kernel mode. One per device, the same for every manager."
+        required: false
+        type: boolean
+        default: false
+      vpnhide_ref:
+        description: "soranerai/vpnhide_next_backend ref for the in-tree VPNHide backend. pinned = the commit in .github/pins.json (default, so a rebuild patches in the same revision), or any branch, tag or 40-char sha. Pins the revision only; it does not enable anything."
+        required: false
+        type: string
+        default: "pinned"
+      patches_ref:
+        description: "kernel_patches ref for the cloaks, CVE backports and apply scripts. pinned = the commit in .github/pins.json (default), or a branch, tag or 40-char sha."
+        required: false
+        type: string
+        default: "pinned"
+
+jobs:
+  mirror_toolchain:
+    if: ${{ inputs.mirror_toolchains || inputs.make_release }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/mirror-toolchains.yml
+    secrets: inherit
+
+  ksun:
+    name: KSUN
+    needs: mirror_toolchain
+    if: ${{ !cancelled() && inputs.ksun && needs.mirror_toolchain.result != 'failure' }}
+    # For its save and release jobs; its build job stays read-only.
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/build-kernel-release.yml
+    secrets: inherit
+    with:
+      caller_job: KSUN
+      make_release: ${{ inputs.make_release }}
+      op_model: ${{ inputs.op_model }}
+      op_target_model: ${{ inputs.op_target_model }}
+      optimize_level: ${{ inputs.optimize_level }}
+      enable_mlgo: ${{ inputs.enable_mlgo }}
+      enable_afdo: ${{ inputs.enable_afdo }}
+      build_timestamp: ${{ inputs.build_timestamp }}
+      clean_build: ${{ inputs.clean_build }}
+      enable_adios: ${{ inputs.enable_adios }}
+      enable_bore: ${{ inputs.enable_bore }}
+      bore_default_on: ${{ inputs.bore_default_on }}
+      nomount_ref: ${{ inputs.nomount_ref }}
+      amneziawg_module: ${{ inputs.amneziawg_module }}
+      enable_vpnhide: ${{ inputs.enable_vpnhide }}
+      vpnhide_ref: ${{ inputs.vpnhide_ref }}
+      patches_ref: ${{ inputs.patches_ref }}
+      usb_tether_module: ${{ inputs.usb_tether_module }}
+      usb_adb_module: ${{ inputs.usb_adb_module }}
+
+  ksu:
+    name: KSU
+    needs: mirror_toolchain
+    if: ${{ !cancelled() && inputs.ksu && needs.mirror_toolchain.result != 'failure' }}
+    # For its save and release jobs; its build job stays read-only.
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/build-kernel-ksu.yml
+    secrets: inherit
+    with:
+      caller_job: KSU
+      make_release: ${{ inputs.make_release }}
+      op_model: ${{ inputs.op_model }}
+      op_target_model: ${{ inputs.op_target_model }}
+      optimize_level: ${{ inputs.optimize_level }}
+      enable_mlgo: ${{ inputs.enable_mlgo }}
+      enable_afdo: ${{ inputs.enable_afdo }}
+      build_timestamp: ${{ inputs.build_timestamp }}
+      clean_build: ${{ inputs.clean_build }}
+      enable_adios: ${{ inputs.enable_adios }}
+      enable_bore: ${{ inputs.enable_bore }}
+      bore_default_on: ${{ inputs.bore_default_on }}
+      nomount_ref: ${{ inputs.nomount_ref }}
+      amneziawg_module: ${{ inputs.amneziawg_module }}
+      enable_vpnhide: ${{ inputs.enable_vpnhide }}
+      vpnhide_ref: ${{ inputs.vpnhide_ref }}
+      patches_ref: ${{ inputs.patches_ref }}
+      usb_tether_module: ${{ inputs.usb_tether_module }}
+      usb_adb_module: ${{ inputs.usb_adb_module }}
+
+  sukisu:
+    name: SukiSU
+    needs: mirror_toolchain
+    if: ${{ !cancelled() && inputs.sukisu && needs.mirror_toolchain.result != 'failure' }}
+    # For its save and release jobs; its build job stays read-only.
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/build-kernel-sukisu.yml
+    secrets: inherit
+    with:
+      caller_job: SukiSU
+      make_release: ${{ inputs.make_release }}
+      op_model: ${{ inputs.op_model }}
+      op_target_model: ${{ inputs.op_target_model }}
+      optimize_level: ${{ inputs.optimize_level }}
+      enable_mlgo: ${{ inputs.enable_mlgo }}
+      enable_afdo: ${{ inputs.enable_afdo }}
+      build_timestamp: ${{ inputs.build_timestamp }}
+      clean_build: ${{ inputs.clean_build }}
+      enable_adios: ${{ inputs.enable_adios }}
+      enable_bore: ${{ inputs.enable_bore }}
+      bore_default_on: ${{ inputs.bore_default_on }}
+      nomount_ref: ${{ inputs.nomount_ref }}
+      amneziawg_module: ${{ inputs.amneziawg_module }}
+      enable_vpnhide: ${{ inputs.enable_vpnhide }}
+      vpnhide_ref: ${{ inputs.vpnhide_ref }}
+      patches_ref: ${{ inputs.patches_ref }}
+      usb_tether_module: ${{ inputs.usb_tether_module }}
+      usb_adb_module: ${{ inputs.usb_adb_module }}
+
+  bakasu:
+    name: BakaSU
+    needs: mirror_toolchain
+    if: ${{ !cancelled() && inputs.bakasu && needs.mirror_toolchain.result != 'failure' }}
+    # For its save and release jobs; its build job stays read-only.
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/build-kernel-bakasu.yml
+    secrets: inherit
+    with:
+      caller_job: BakaSU
+      make_release: ${{ inputs.make_release }}
+      op_model: ${{ inputs.op_model }}
+      op_target_model: ${{ inputs.op_target_model }}
+      optimize_level: ${{ inputs.optimize_level }}
+      enable_mlgo: ${{ inputs.enable_mlgo }}
+      enable_afdo: ${{ inputs.enable_afdo }}
+      build_timestamp: ${{ inputs.build_timestamp }}
+      clean_build: ${{ inputs.clean_build }}
+      enable_adios: ${{ inputs.enable_adios }}
+      enable_bore: ${{ inputs.enable_bore }}
+      bore_default_on: ${{ inputs.bore_default_on }}
+      nomount_ref: ${{ inputs.nomount_ref }}
+      amneziawg_module: ${{ inputs.amneziawg_module }}
+      enable_vpnhide: ${{ inputs.enable_vpnhide }}
+      vpnhide_ref: ${{ inputs.vpnhide_ref }}
+      patches_ref: ${{ inputs.patches_ref }}
+      usb_tether_module: ${{ inputs.usb_tether_module }}
+      usb_adb_module: ${{ inputs.usb_adb_module }}
+
+  finasu:
+    name: FinaSU
+    needs: mirror_toolchain
+    if: ${{ !cancelled() && inputs.finasu && needs.mirror_toolchain.result != 'failure' }}
+    # For its save and release jobs; its build job stays read-only.
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/build-kernel-finasu.yml
+    secrets: inherit
+    with:
+      caller_job: FinaSU
+      make_release: ${{ inputs.make_release }}
+      op_model: ${{ inputs.op_model }}
+      op_target_model: ${{ inputs.op_target_model }}
+      optimize_level: ${{ inputs.optimize_level }}
+      enable_mlgo: ${{ inputs.enable_mlgo }}
+      enable_afdo: ${{ inputs.enable_afdo }}
+      build_timestamp: ${{ inputs.build_timestamp }}
+      clean_build: ${{ inputs.clean_build }}
+      enable_adios: ${{ inputs.enable_adios }}
+      enable_bore: ${{ inputs.enable_bore }}
+      bore_default_on: ${{ inputs.bore_default_on }}
+      nomount_ref: ${{ inputs.nomount_ref }}
+      amneziawg_module: ${{ inputs.amneziawg_module }}
+      enable_vpnhide: ${{ inputs.enable_vpnhide }}
+      vpnhide_ref: ${{ inputs.vpnhide_ref }}
+      patches_ref: ${{ inputs.patches_ref }}
+      usb_tether_module: ${{ inputs.usb_tether_module }}
+      usb_adb_module: ${{ inputs.usb_adb_module }}
+
+  release:
+    name: 🚀 Release
+    needs: [ksun, ksu, sukisu, bakasu, finasu]
+    if: >-
+      !cancelled() && inputs.make_release && contains(needs.*.result, 'success')
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/release.yml
+    with:
+      builds: ${{ toJSON(needs) }}
+      optimize_level: ${{ inputs.optimize_level }}
+      enable_mlgo: ${{ inputs.enable_mlgo }}
+      enable_afdo: ${{ inputs.enable_afdo }}
+      enable_adios: ${{ inputs.enable_adios }}
+      enable_bore: ${{ inputs.enable_bore }}
+      bore_default_on: ${{ inputs.bore_default_on }}

@@ -1,0 +1,28 @@
+From: Andrzej Perczak <linux@andrzejperczak.com>
+Date: Fri, 13 Jan 2023 19:44:01 +0000
+Subject: [PATCH] alarmtimer: stay awake only until the next alarm
+
+When an alarm is due in less than 2 seconds, the phone refuses to sleep and
+stays awake for 2 seconds. Stay awake until that alarm instead.
+
+[XxxY: count a late alarm as due now. Its negative time became a wakeup
+event that never ends. Stay awake 100 ms after the alarm, not 1 ms, so
+programs without a wakelock can still react to it.]
+
+Signed-off-by: Andrzej Perczak <linux@andrzejperczak.com>
+---
+--- a/kernel/time/alarmtimer.c
++++ b/kernel/time/alarmtimer.c
+@@ -280,7 +280,11 @@
+ 		return 0;
+ 
+ 	if (ktime_to_ns(min) < 2 * NSEC_PER_SEC) {
+-		pm_wakeup_event(dev, 2 * MSEC_PER_SEC);
++		/*
++		 * Leave programs 100 ms to react, as after a real wakeup. The time
++		 * is negative when the alarm is late, count that as due now.
++		 */
++		pm_wakeup_event(dev, max_t(s64, ktime_to_ms(min), 0) + 100);
+ 		return -EBUSY;
+ 	}
+ 

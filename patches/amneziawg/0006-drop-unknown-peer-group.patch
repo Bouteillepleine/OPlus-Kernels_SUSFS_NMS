@@ -1,0 +1,137 @@
+From: XxxY
+Subject: [PATCH] netlink: drop the unknown peer group
+
+Any process could join it and hear the public key and address of every
+rejected peer. Neither the app nor the awg tool uses it.
+---
+
+--- a/src/netlink.c
++++ b/src/netlink.c
+@@ -1097,12 +1102,6 @@ struct genl_ops genl_ops[] = {
+ 	}
+ };
+ 
+-static const struct genl_multicast_group wg_genl_mcgrps[] = {
+-	{
+-		.name = WG_MULTICAST_GROUP_AUTH
+-	}
+-};
+-
+ static struct genl_family genl_family
+ #ifndef COMPAT_CANNOT_USE_GENL_NOPS
+ __ro_after_init = {
+@@ -1122,10 +1121,6 @@ __ro_after_init = {
+ 	.policy = device_policy,
+ #endif
+ 	.netnsok = true,
+-#ifndef COMPAT_CANNOT_USE_NETLINK_MCGRPS
+-	.mcgrps = wg_genl_mcgrps,
+-	.n_mcgrps = ARRAY_SIZE(wg_genl_mcgrps)
+-#endif
+ };
+ 
+ int __init wg_genetlink_init(void)
+@@ -1137,60 +1132,3 @@ void __exit wg_genetlink_uninit(void)
+ {
+ 	genl_unregister_family(&genl_family);
+ }
+-
+-int wg_genl_mcast_peer_unknown(struct wg_device *wg, const u8 pubkey[NOISE_PUBLIC_KEY_LEN],
+-	                           struct endpoint *endpoint)
+-{
+-	struct sk_buff *skb;
+-	struct nlattr *peer_nest;
+-	void *hdr;
+-	int ret = 0;
+-
+-	skb = genlmsg_new(NLMSG_GOODSIZE, GFP_KERNEL);
+-	if (skb == NULL)
+-		return -ENOMEM;
+-
+-	hdr = genlmsg_put(skb, 0, 0, &genl_family, 0, WG_CMD_UNKNOWN_PEER);
+-	if (hdr == NULL) {
+-		ret = -EMSGSIZE;
+-		goto err;
+-	}
+-
+-	if (nla_put_u32(skb, WGDEVICE_A_IFINDEX, wg->dev->ifindex) ||
+-	    nla_put_string(skb, WGDEVICE_A_IFNAME, wg->dev->name)) {
+-		ret = -EMSGSIZE;
+-		goto err;
+-	}
+-
+-	peer_nest = nla_nest_start(skb, WGDEVICE_A_PEER);
+-	if (!peer_nest) {
+-		ret = -EMSGSIZE;
+-		goto err;
+-	}
+-
+-	ret = nla_put(skb, WGPEER_A_PUBLIC_KEY, NOISE_PUBLIC_KEY_LEN, pubkey);
+-	if (ret)
+-		goto err;
+-
+-	if (endpoint->addr.sa_family == AF_INET)
+-		ret = nla_put(skb, WGPEER_A_ENDPOINT, sizeof(endpoint->addr4), &endpoint->addr4);
+-	else if (endpoint->addr.sa_family == AF_INET6)
+-		ret = nla_put(skb, WGPEER_A_ENDPOINT, sizeof(endpoint->addr6), &endpoint->addr6);
+-
+-	if (ret)
+-		goto err;
+-
+-	ret = nla_put_flag(skb, WGPEER_A_ADVANCED_SECURITY);
+-	if (ret)
+-		goto err;
+-
+-	nla_nest_end(skb, peer_nest);
+-
+-	genlmsg_end(skb, hdr);
+-	ret = genlmsg_multicast_netns(&genl_family, dev_net(wg->dev), skb, 0, 0, GFP_KERNEL);
+-	return ret;
+-
+-err:
+-	nlmsg_free(skb);
+-	return ret;
+-}
+\ No newline at end of file
+--- a/src/netlink.h
++++ b/src/netlink.h
+@@ -13,8 +13,6 @@ extern int bogus_endpoints;
+ extern char *bogus_endpoints_prefix;
+ extern char *bogus_endpoints_prefix6;
+ 
+-int wg_genl_mcast_peer_unknown(struct wg_device *wg, const u8 pubkey[NOISE_PUBLIC_KEY_LEN],
+-	                           struct endpoint *endpoint);
+ int wg_genetlink_init(void);
+ void wg_genetlink_uninit(void);
+ 
+--- a/src/noise.c
++++ b/src/noise.c
+@@ -588,7 +588,6 @@ wg_noise_handshake_consume_initiation(struct message_handshake_initiation *src,
+ {
+ 	struct wg_peer *peer = NULL, *ret_peer = NULL;
+ 	struct noise_handshake *handshake;
+-	struct endpoint *endpoint = kzalloc(sizeof(*endpoint), GFP_KERNEL);
+ 	bool replay_attack, flood_attack;
+ 	u8 key[NOISE_SYMMETRIC_KEY_LEN];
+ 	u8 chaining_key[NOISE_HASH_LEN];
+@@ -619,11 +618,7 @@ wg_noise_handshake_consume_initiation(struct message_handshake_initiation *src,
+ 	/* Lookup which peer we're actually talking to */
+ 	peer = wg_pubkey_hashtable_lookup(wg->peer_hashtable, s);
+ 	if (!peer) {
+-		if (unlikely(wg_socket_endpoint_from_skb(endpoint, skb)))
+-			goto out;
+-
+ 		net_dbg_skb_ratelimited("%s: unknown peer from %pISpfsc\n", wg->dev->name, skb);
+-		wg_genl_mcast_peer_unknown(wg, s, endpoint);
+ 		goto out;
+ 	}
+ 	handshake = &peer->handshake;
+@@ -669,8 +664,6 @@ out:
+ 	memzero_explicit(chaining_key, NOISE_HASH_LEN);
+ 	up_read(&wg->static_identity.lock);
+ 
+-	kfree(endpoint);
+-
+ 	if (!ret_peer)
+ 		wg_peer_put(peer);
+ 	return ret_peer;

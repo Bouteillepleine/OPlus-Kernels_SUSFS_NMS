@@ -1,0 +1,18 @@
+Up to Android 14 recovery loads ax88179_178a.ko, which is built in here. Its driver name is
+taken, so the load fails with EBUSY and init reboots to the bootloader. init accepts EEXIST.
+
+--- a/kernel/module.c
++++ b/kernel/module.c
+@@ -4027,6 +4027,12 @@ static int load_module(struct load_info
+ 		goto free_copy;
+ 	}
+ 
++	if (IS_BUILTIN(CONFIG_USB_NET_AX88179_178A) &&
++	    !strcmp(info->name, "ax88179_178a")) {
++		err = -EEXIST;
++		goto free_copy;
++	}
++
+ 	err = rewrite_section_headers(info, flags);
+ 	if (err)
+ 		goto free_copy;

@@ -1,0 +1,51 @@
+--- a/kernel/feature/mount_hide.c
++++ b/kernel/feature/mount_hide.c
+@@ -6,6 +6,7 @@
+ #include <linux/fs.h>
+ #include <linux/gfp.h>
+ #include <linux/init.h>
++#include <linux/kallsyms.h>
+ #include <linux/kernel.h>
+ #include <linux/list.h>
+ #include <linux/mm.h>
+@@ -389,6 +390,31 @@
+     return ksu_filter_show(m, mnt, ksu_orig_show_vfsstat);
+ }
+ 
++static bool ksu_is_show_fn(ksu_show_fn show, ksu_show_fn expected)
++{
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 1, 0)
++    // CFI before 6.1: ->show holds the jump table entry, which has the function's name.
++    char have[KSYM_NAME_LEN], want[KSYM_NAME_LEN];
++    unsigned long off = 0;
++    char *mod = NULL;
++    const char *h, *w;
++    size_t len;
++
++    if (show == expected)
++        return true;
++    h = kallsyms_lookup((unsigned long)show, NULL, &off, &mod, have);
++    if (!h || off || mod)
++        return false;
++    w = kallsyms_lookup((unsigned long)expected, NULL, &off, &mod, want);
++    if (!w || off || mod)
++        return false;
++    len = strcspn(w, "$.");
++    return strcspn(h, "$.") == len && !strncmp(h, w, len);
++#else
++    return show == expected;
++#endif
++}
++
+ /*
+  * .open shims. Each calls the saved original open (which populates the seq_file and
+  * proc_mounts, setting proc_mounts::show to the kernel original), then - if the
+@@ -412,7 +438,7 @@
+      * ever differs from the layout assumed above, this reads a wrong field and
+      * leaves the file unfiltered instead of writing into it.
+      */
+-    if (p->show != expected) {
++    if (!ksu_is_show_fn(p->show, expected)) {
+         pr_warn_once("mount_hide: proc_mounts layout mismatch, not filtering\n");
+         return 0;
+     }

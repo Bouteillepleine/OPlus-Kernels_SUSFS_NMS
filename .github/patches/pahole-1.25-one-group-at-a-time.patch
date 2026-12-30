@@ -1,0 +1,276 @@
+diff --git a/btf_encoder.c b/btf_encoder.c
+index 65f6e71..ffc5b3d 100644
+--- a/btf_encoder.c
++++ b/btf_encoder.c
+@@ -38,6 +38,7 @@
+ /* state used to do later encoding of saved functions */
+ struct btf_encoder_state {
+ 	uint32_t type_id_off;
++	uint32_t cu_nr;
+ 	bool got_proto;
+ 	char proto[BTF_ENCODER_MAX_PROTO];
+ };
+@@ -70,6 +71,8 @@ struct btf_encoder {
+ 	struct elf_symtab *symtab;
+ 	uint32_t	  type_id_off;
+ 	int		  saved_func_cnt;
++	uint32_t	  cu_nr;
++	bool		  copy_funcs;
+ 	bool		  has_index_type,
+ 			  need_index_type,
+ 			  skip_encoding_vars,
+@@ -833,7 +836,9 @@ static bool funcs__match(struct btf_encoder *encoder, struct elf_function *func,
+ 	if (f1->proto.nr_parms == 0)
+ 		return true;
+ 
+-	if (f1->proto.tag.type == f2->proto.tag.type)
++	/* type ids of two CUs cannot be compared, except 0: void */
++	if (f1->proto.tag.type == f2->proto.tag.type &&
++	    (!encoder->copy_funcs || f1->proto.tag.type == 0 || func->state.cu_nr == encoder->cu_nr))
+ 		return true;
+ 
+ 	if (!func->state.got_proto)
+@@ -851,6 +856,49 @@ static bool funcs__match(struct btf_encoder *encoder, struct elf_function *func,
+ 	return true;
+ }
+ 
++static char *name__dup(const char *name)
++{
++	return name ? strdup(name) : NULL;
++}
++
++/* What btf_encoder__add_func() reads, so that the CU can be deleted */
++static struct function *function__copy(const struct function *fn)
++{
++	struct function *copy = calloc(1, sizeof(*copy));
++	struct llvm_annotation *annot;
++	struct parameter *parm;
++
++	if (copy == NULL)
++		return NULL;
++
++	copy->proto = fn->proto;
++	copy->name = name__dup(fn->name);
++	copy->linkage_name = name__dup(fn->linkage_name);
++	copy->alias = fn->alias;
++	INIT_LIST_HEAD(&copy->proto.parms);
++	INIT_LIST_HEAD(&copy->annots);
++
++	ftype__for_each_parameter(&fn->proto, parm) {
++		struct parameter *p = calloc(1, sizeof(*p));
++
++		if (p == NULL)
++			return NULL;
++		*p = *parm;
++		p->name = name__dup(parm->name);
++		list_add_tail(&p->tag.node, &copy->proto.parms);
++	}
++	list_for_each_entry(annot, &fn->annots, node) {
++		struct llvm_annotation *a = calloc(1, sizeof(*a));
++
++		if (a == NULL)
++			return NULL;
++		a->value = name__dup(annot->value);
++		a->component_idx = annot->component_idx;
++		list_add_tail(&a->node, &copy->annots);
++	}
++	return copy;
++}
++
+ static int32_t btf_encoder__save_func(struct btf_encoder *encoder, struct function *fn, struct elf_function *func)
+ {
+ 	fn->priv = encoder->cu;
+@@ -873,6 +921,13 @@ static int32_t btf_encoder__save_func(struct btf_encoder *encoder, struct functi
+ 			existing->proto.inconsistent_proto = 1;
+ 	} else {
+ 		func->state.type_id_off = encoder->type_id_off;
++		if (encoder->copy_funcs) {
++			func->state.got_proto = proto__get(fn, func->state.proto, sizeof(func->state.proto));
++			func->state.cu_nr = encoder->cu_nr;
++			fn = function__copy(fn);
++			if (fn == NULL)
++				return -ENOMEM;
++		}
+ 		func->function = fn;
+ 		encoder->saved_func_cnt++;
+ 	}
+@@ -1734,6 +1789,8 @@ int btf_encoder__encode_cu(struct btf_encoder *encoder, struct cu *cu, struct co
+ 	int err = 0;
+ 
+ 	encoder->cu = cu;
++	encoder->cu_nr++;
++	encoder->copy_funcs = conf_load->nr_jobs <= 1;
+ 	encoder->type_id_off = btf__type_cnt(encoder->btf) - 1;
+ 
+ 	if (!encoder->has_index_type) {
+@@ -1879,7 +1936,7 @@ int btf_encoder__encode_cu(struct btf_encoder *encoder, struct cu *cu, struct co
+ 	 * functions for later addition.
+ 	 */
+ 	if (!err)
+-		err = encoder->saved_func_cnt > 0 ? LSK__KEEPIT : LSK__DELETE;
++		err = encoder->saved_func_cnt > 0 && !encoder->copy_funcs ? LSK__KEEPIT : LSK__DELETE;
+ out:
+ 	encoder->cu = NULL;
+ 	return err;
+diff --git a/dwarf_loader.c b/dwarf_loader.c
+index 4efa4e1..6e9d27a 100644
+--- a/dwarf_loader.c
++++ b/dwarf_loader.c
+@@ -3340,6 +3340,108 @@ static int dwarf_cus__process_cus(struct dwarf_cus *dcus)
+ 	return __dwarf_cus__process_cus(dcus);
+ }
+ 
++/*
++ * CUs that refer to each other have to be loaded together. A ThinLTO kernel
++ * has thousands of small groups of them: find where each group ends, so that
++ * one group at a time is in memory.
++ */
++struct cu_refs {
++	Dwarf_Off lo, hi;
++};
++
++static int cu_refs__add(Dwarf_Attribute *attr, void *arg)
++{
++	struct cu_refs *refs = arg;
++	Dwarf_Die die;
++
++	if (dwarf_whatform(attr) == DW_FORM_ref_addr && dwarf_formref_die(attr, &die)) {
++		Dwarf_Off off = dwarf_dieoffset(&die);
++
++		if (off < refs->lo)
++			refs->lo = off;
++		if (off > refs->hi)
++			refs->hi = off;
++	}
++	return DWARF_CB_OK;
++}
++
++static void cu_refs__scan(struct cu_refs *refs, Dwarf_Die *first)
++{
++	Dwarf_Die die = *first, child;
++
++	do {
++		dwarf_getattrs(&die, cu_refs__add, refs, 0);
++		if (dwarf_child(&die, &child) == 0)
++			cu_refs__scan(refs, &child);
++	} while (dwarf_siblingof(&die, &die) == 0);
++}
++
++/* The start offsets of the CUs that begin a new group, ended by 0 */
++static Dwarf_Off *dwarf__cu_groups(Dwarf *dw)
++{
++	struct cu_group { Dwarf_Off start, lo, hi; } *cus = NULL;
++	Dwarf_Off off = 0, noff, *groups, min = ~0ULL, max = 0;
++	size_t cuhl, nr = 0, allocated = 0, n = 0;
++
++	while (dwarf_nextcu(dw, off, &noff, &cuhl, NULL, NULL, NULL) == 0) {
++		struct cu_refs refs = { .lo = off, .hi = off };
++		Dwarf_Die die;
++
++		if (dwarf_offdie(dw, off + cuhl, &die) == NULL)
++			goto out_free;
++		cu_refs__scan(&refs, &die);
++
++		if (nr == allocated) {
++			void *p = realloc(cus, (allocated = allocated * 2 + 1024) * sizeof(*cus));
++
++			if (p == NULL)
++				goto out_free;
++			cus = p;
++		}
++		cus[nr++] = (struct cu_group){ off, refs.lo, refs.hi };
++		off = noff;
++	}
++
++	groups = calloc(nr + 1, sizeof(*groups));
++	if (groups == NULL)
++		goto out_free;
++
++	/* .lo: the lowest reference from this CU or any later one */
++	for (size_t i = nr; i-- > 0; cus[i].lo = min)
++		if (cus[i].lo < min)
++			min = cus[i].lo;
++
++	for (size_t i = 0; i < nr; i++) {
++		if (i && max < cus[i].start && cus[i].lo >= cus[i].start)
++			groups[n++] = cus[i].start;
++		if (cus[i].hi > max)
++			max = cus[i].hi;
++	}
++	free(cus);
++	return groups;
++
++out_free:
++	free(cus);
++	return NULL;
++}
++
++static int merged_cu__process(struct cus *cus, struct cu *cu, struct conf_load *conf)
++{
++	if (cu__recode_dwarf_types(cu) != LSK__KEEPIT)
++		return DWARF_CB_ABORT;
++
++	/*
++	 * for lto build, the function return type may not be
++	 * resolved due to the return type of a subprogram is
++	 * encoded in another subprogram through abstract_origin
++	 * tag. Let us visit all subprograms again to resolve this.
++	 */
++	if (cu__resolve_func_ret_types_optimized(cu) != LSK__KEEPIT)
++		return DWARF_CB_ABORT;
++
++	return cus__finalize(cus, cu, conf, NULL) == LSK__STOP_LOADING ? DWARF_CB_ABORT : DWARF_CB_OK;
++}
++
+ static int cus__merge_and_process_cu(struct cus *cus, struct conf_load *conf,
+ 				     Dwfl_Module *mod, Dwarf *dw, Elf *elf,
+ 				     const char *filename,
+@@ -3352,6 +3454,10 @@ static int cus__merge_and_process_cu(struct cus *cus, struct conf_load *conf,
+ 	Dwarf_Off off = 0, noff;
+ 	struct cu *cu = NULL;
+ 	size_t cuhl;
++	Dwarf_Off *groups = dwarf__cu_groups(dw), *next = groups;
++
++	if (groups != NULL && *groups != 0)
++		max_hashtags__bits = 15;
+ 
+ 	while (dwarf_nextcu(dw, off, &noff, &cuhl, NULL, &pointer_size,
+ 			    &offset_size) == 0) {
+@@ -3361,6 +3467,13 @@ static int cus__merge_and_process_cu(struct cus *cus, struct conf_load *conf,
+ 		if (cu_die == NULL)
+ 			break;
+ 
++		if (next != NULL && *next != 0 && off == *next) {
++			next++;
++			if (merged_cu__process(cus, cu, conf) != DWARF_CB_OK)
++				goto out_abort;
++			cu = NULL;
++		}
++
+ 		if (cu == NULL) {
+ 			cu = cu__new("", pointer_size, build_id, build_id_len,
+ 				     filename, conf->use_obstack);
+@@ -3405,21 +3518,10 @@ static int cus__merge_and_process_cu(struct cus *cus, struct conf_load *conf,
+ 		return 0;
+ 
+ 	/* process merged cu */
+-	if (cu__recode_dwarf_types(cu) != LSK__KEEPIT)
+-		goto out_abort;
+-
+-	/*
+-	 * for lto build, the function return type may not be
+-	 * resolved due to the return type of a subprogram is
+-	 * encoded in another subprogram through abstract_origin
+-	 * tag. Let us visit all subprograms again to resolve this.
+-	 */
+-	if (cu__resolve_func_ret_types_optimized(cu) != LSK__KEEPIT)
+-		goto out_abort;
+-
+-	if (cus__finalize(cus, cu, conf, NULL) == LSK__STOP_LOADING)
++	if (merged_cu__process(cus, cu, conf) != DWARF_CB_OK)
+ 		goto out_abort;
+ 
++	free(groups);
+ 	return 0;
+ 
+ out_abort:

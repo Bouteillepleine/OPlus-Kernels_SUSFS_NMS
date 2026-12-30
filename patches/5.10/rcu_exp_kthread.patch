@@ -1,0 +1,387 @@
+From: Kalesh Singh <kaleshsingh@google.com>
+Subject: [PATCH] rcu: move expedited grace period work to a real-time kthread
+
+Android common kernel d5be58b56294 and 129c00f0b140 (Frederic Weisbecker
+<frederic@kernel.org>), Linux 9621fbee44df, a636c5e6f8fc and
+e7539ffc9a77.
+---
+--- a/kernel/rcu/Kconfig
++++ b/kernel/rcu/Kconfig
+@@ -213,6 +213,20 @@
+ 
+ 	  Accept the default if unsure.
+ 
++config RCU_EXP_KTHREAD
++	bool "Perform RCU expedited work in a real-time kthread"
++	depends on RCU_BOOST && RCU_EXPERT
++	default !PREEMPT_RT && NR_CPUS <= 32
++	help
++	  Use this option to further reduce the latencies of expedited
++	  grace periods at the expense of being more disruptive.
++
++	  This option is disabled by default on PREEMPT_RT=y kernels which
++	  disable expedited grace periods after boot by unconditionally
++	  setting rcupdate.rcu_normal_after_boot=1.
++
++	  Accept the default if unsure.
++
+ config RCU_NOCB_CPU
+ 	bool "Offload RCU callback processing from boot-selected CPUs"
+ 	depends on TREE_RCU
+--- a/kernel/rcu/rcu.h
++++ b/kernel/rcu/rcu.h
+@@ -524,7 +524,12 @@
+ void rcu_fwd_progress_check(unsigned long j);
+ void rcu_force_quiescent_state(void);
+ extern struct workqueue_struct *rcu_gp_wq;
++#ifdef CONFIG_RCU_EXP_KTHREAD
++extern struct kthread_worker *rcu_exp_gp_kworker;
++extern struct kthread_worker *rcu_exp_par_gp_kworker;
++#else /* !CONFIG_RCU_EXP_KTHREAD */
+ extern struct workqueue_struct *rcu_par_gp_wq;
++#endif /* CONFIG_RCU_EXP_KTHREAD */
+ #endif /* #else #ifdef CONFIG_TINY_RCU */
+ 
+ #ifdef CONFIG_RCU_NOCB_CPU
+--- a/kernel/rcu/tree.c
++++ b/kernel/rcu/tree.c
+@@ -4292,6 +4292,54 @@
+ 	return NOTIFY_OK;
+ }
+ 
++#ifdef CONFIG_RCU_EXP_KTHREAD
++struct kthread_worker *rcu_exp_gp_kworker;
++struct kthread_worker *rcu_exp_par_gp_kworker;
++
++static void __init rcu_start_exp_gp_kworkers(void)
++{
++	const char *par_gp_kworker_name = "rcu_exp_par_gp_kthread_worker";
++	const char *gp_kworker_name = "rcu_exp_gp_kthread_worker";
++	struct sched_param param = { .sched_priority = kthread_prio };
++
++	rcu_exp_gp_kworker = kthread_create_worker(0, gp_kworker_name);
++	if (IS_ERR_OR_NULL(rcu_exp_gp_kworker)) {
++		pr_err("Failed to create %s!\n", gp_kworker_name);
++		rcu_exp_gp_kworker = NULL;
++		return;
++	}
++
++	rcu_exp_par_gp_kworker = kthread_create_worker(0, par_gp_kworker_name);
++	if (IS_ERR_OR_NULL(rcu_exp_par_gp_kworker)) {
++		pr_err("Failed to create %s!\n", par_gp_kworker_name);
++		rcu_exp_par_gp_kworker = NULL;
++		kthread_destroy_worker(rcu_exp_gp_kworker);
++		rcu_exp_gp_kworker = NULL;
++		return;
++	}
++
++	sched_setscheduler_nocheck(rcu_exp_gp_kworker->task, SCHED_FIFO, &param);
++	sched_setscheduler_nocheck(rcu_exp_par_gp_kworker->task, SCHED_FIFO,
++				   &param);
++}
++
++static inline void rcu_alloc_par_gp_wq(void)
++{
++}
++#else /* !CONFIG_RCU_EXP_KTHREAD */
++struct workqueue_struct *rcu_par_gp_wq;
++
++static void __init rcu_start_exp_gp_kworkers(void)
++{
++}
++
++static inline void rcu_alloc_par_gp_wq(void)
++{
++	rcu_par_gp_wq = alloc_workqueue("rcu_par_gp", WQ_MEM_RECLAIM, 0);
++	WARN_ON(!rcu_par_gp_wq);
++}
++#endif /* CONFIG_RCU_EXP_KTHREAD */
++
+ /*
+  * Spawn the kthreads that handle RCU's grace periods.
+  */
+@@ -4337,6 +4385,8 @@
+ 	rcu_spawn_nocb_kthreads();
+ 	rcu_spawn_boost_kthreads();
+ 	rcu_spawn_core_kthreads();
++	/* Create kthread worker for expedited GPs */
++	rcu_start_exp_gp_kworkers();
+ 	return 0;
+ }
+ early_initcall(rcu_spawn_gp_kthread);
+@@ -4559,7 +4609,6 @@
+ }
+ 
+ struct workqueue_struct *rcu_gp_wq;
+-struct workqueue_struct *rcu_par_gp_wq;
+ 
+ static void __init kfree_rcu_batch_init(void)
+ {
+@@ -4612,8 +4661,7 @@
+ 	/* Create workqueue for expedited GPs and for Tree SRCU. */
+ 	rcu_gp_wq = alloc_workqueue("rcu_gp", WQ_MEM_RECLAIM, 0);
+ 	WARN_ON(!rcu_gp_wq);
+-	rcu_par_gp_wq = alloc_workqueue("rcu_par_gp", WQ_MEM_RECLAIM, 0);
+-	WARN_ON(!rcu_par_gp_wq);
++	rcu_alloc_par_gp_wq();
+ 	srcu_init();
+ 
+ 	/* Fill in default value for rcutree.qovld boot parameter. */
+--- a/kernel/rcu/tree.h
++++ b/kernel/rcu/tree.h
+@@ -10,6 +10,7 @@
+  */
+ 
+ #include <linux/cache.h>
++#include <linux/kthread.h>
+ #include <linux/spinlock.h>
+ #include <linux/rtmutex.h>
+ #include <linux/threads.h>
+@@ -23,7 +24,11 @@
+ /* Communicate arguments to a workqueue handler. */
+ struct rcu_exp_work {
+ 	unsigned long rew_s;
++#ifdef CONFIG_RCU_EXP_KTHREAD
++	struct kthread_work rew_work;
++#else
+ 	struct work_struct rew_work;
++#endif /* CONFIG_RCU_EXP_KTHREAD */
+ };
+ 
+ /* RCU's kthread states for tracing. */
+--- a/kernel/rcu/tree_exp.h
++++ b/kernel/rcu/tree_exp.h
+@@ -334,15 +334,13 @@
+  * Select the CPUs within the specified rcu_node that the upcoming
+  * expedited grace period needs to wait for.
+  */
+-static void sync_rcu_exp_select_node_cpus(struct work_struct *wp)
++static void __sync_rcu_exp_select_node_cpus(struct rcu_exp_work *rewp)
+ {
+ 	int cpu;
+ 	unsigned long flags;
+ 	unsigned long mask_ofl_test;
+ 	unsigned long mask_ofl_ipi;
+ 	int ret;
+-	struct rcu_exp_work *rewp =
+-		container_of(wp, struct rcu_exp_work, rew_work);
+ 	struct rcu_node *rnp = container_of(rewp, struct rcu_node, rew);
+ 
+ 	raw_spin_lock_irqsave_rcu_node(rnp, flags);
+@@ -417,13 +415,129 @@
+ 		rcu_report_exp_cpu_mult(rnp, mask_ofl_test, false);
+ }
+ 
++static void rcu_exp_sel_wait_wake(unsigned long s);
++
++#ifdef CONFIG_RCU_EXP_KTHREAD
++static void sync_rcu_exp_select_node_cpus(struct kthread_work *wp)
++{
++	struct rcu_exp_work *rewp =
++		container_of(wp, struct rcu_exp_work, rew_work);
++
++	__sync_rcu_exp_select_node_cpus(rewp);
++}
++
++static inline bool rcu_exp_worker_started(void)
++{
++	return !!READ_ONCE(rcu_exp_gp_kworker);
++}
++
++static inline bool rcu_exp_par_worker_started(void)
++{
++	return !!READ_ONCE(rcu_exp_par_gp_kworker);
++}
++
++static inline void sync_rcu_exp_select_cpus_queue_work(struct rcu_node *rnp)
++{
++	kthread_init_work(&rnp->rew.rew_work, sync_rcu_exp_select_node_cpus);
++	/*
++	 * Use rcu_exp_par_gp_kworker, because flushing a work item from
++	 * another work item on the same kthread worker can result in
++	 * deadlock.
++	 */
++	kthread_queue_work(rcu_exp_par_gp_kworker, &rnp->rew.rew_work);
++}
++
++static inline void sync_rcu_exp_select_cpus_flush_work(struct rcu_node *rnp)
++{
++	kthread_flush_work(&rnp->rew.rew_work);
++}
++
++/*
++ * Work-queue handler to drive an expedited grace period forward.
++ */
++static void wait_rcu_exp_gp(struct kthread_work *wp)
++{
++	struct rcu_exp_work *rewp;
++
++	rewp = container_of(wp, struct rcu_exp_work, rew_work);
++	rcu_exp_sel_wait_wake(rewp->rew_s);
++}
++
++static inline void synchronize_rcu_expedited_queue_work(struct rcu_exp_work *rew)
++{
++	kthread_init_work(&rew->rew_work, wait_rcu_exp_gp);
++	kthread_queue_work(rcu_exp_gp_kworker, &rew->rew_work);
++}
++
++static inline void synchronize_rcu_expedited_destroy_work(struct rcu_exp_work *rew)
++{
++}
++#else /* !CONFIG_RCU_EXP_KTHREAD */
++static void sync_rcu_exp_select_node_cpus(struct work_struct *wp)
++{
++	struct rcu_exp_work *rewp =
++		container_of(wp, struct rcu_exp_work, rew_work);
++
++	__sync_rcu_exp_select_node_cpus(rewp);
++}
++
++static inline bool rcu_exp_worker_started(void)
++{
++	return !!READ_ONCE(rcu_gp_wq);
++}
++
++static inline bool rcu_exp_par_worker_started(void)
++{
++	return !!READ_ONCE(rcu_par_gp_wq);
++}
++
++static inline void sync_rcu_exp_select_cpus_queue_work(struct rcu_node *rnp)
++{
++	int cpu = find_next_bit(&rnp->ffmask, BITS_PER_LONG, -1);
++
++	INIT_WORK(&rnp->rew.rew_work, sync_rcu_exp_select_node_cpus);
++	/* If all offline, queue the work on an unbound CPU. */
++	if (unlikely(cpu > rnp->grphi - rnp->grplo))
++		cpu = WORK_CPU_UNBOUND;
++	else
++		cpu += rnp->grplo;
++	queue_work_on(cpu, rcu_par_gp_wq, &rnp->rew.rew_work);
++}
++
++static inline void sync_rcu_exp_select_cpus_flush_work(struct rcu_node *rnp)
++{
++	flush_work(&rnp->rew.rew_work);
++}
++
++/*
++ * Work-queue handler to drive an expedited grace period forward.
++ */
++static void wait_rcu_exp_gp(struct work_struct *wp)
++{
++	struct rcu_exp_work *rewp;
++
++	rewp = container_of(wp, struct rcu_exp_work, rew_work);
++	rcu_exp_sel_wait_wake(rewp->rew_s);
++}
++
++static inline void synchronize_rcu_expedited_queue_work(struct rcu_exp_work *rew)
++{
++	INIT_WORK_ONSTACK(&rew->rew_work, wait_rcu_exp_gp);
++	queue_work(rcu_gp_wq, &rew->rew_work);
++}
++
++static inline void synchronize_rcu_expedited_destroy_work(struct rcu_exp_work *rew)
++{
++	destroy_work_on_stack(&rew->rew_work);
++}
++#endif /* CONFIG_RCU_EXP_KTHREAD */
++
+ /*
+  * Select the nodes that the upcoming expedited grace period needs
+  * to wait for.
+  */
+ static void sync_rcu_exp_select_cpus(void)
+ {
+-	int cpu;
+ 	struct rcu_node *rnp;
+ 
+ 	trace_rcu_exp_grace_period(rcu_state.name, rcu_exp_gp_seq_endval(), TPS("reset"));
+@@ -435,28 +549,21 @@
+ 		rnp->exp_need_flush = false;
+ 		if (!READ_ONCE(rnp->expmask))
+ 			continue; /* Avoid early boot non-existent wq. */
+-		if (!READ_ONCE(rcu_par_gp_wq) ||
++		if (!rcu_exp_par_worker_started() ||
+ 		    rcu_scheduler_active != RCU_SCHEDULER_RUNNING ||
+ 		    rcu_is_last_leaf_node(rnp)) {
+-			/* No workqueues yet or last leaf, do direct call. */
++			/* No worker started yet or last leaf, do direct call. */
+ 			sync_rcu_exp_select_node_cpus(&rnp->rew.rew_work);
+ 			continue;
+ 		}
+-		INIT_WORK(&rnp->rew.rew_work, sync_rcu_exp_select_node_cpus);
+-		cpu = find_next_bit(&rnp->ffmask, BITS_PER_LONG, -1);
+-		/* If all offline, queue the work on an unbound CPU. */
+-		if (unlikely(cpu > rnp->grphi - rnp->grplo))
+-			cpu = WORK_CPU_UNBOUND;
+-		else
+-			cpu += rnp->grplo;
+-		queue_work_on(cpu, rcu_par_gp_wq, &rnp->rew.rew_work);
++		sync_rcu_exp_select_cpus_queue_work(rnp);
+ 		rnp->exp_need_flush = true;
+ 	}
+ 
+-	/* Wait for workqueue jobs (if any) to complete. */
++	/* Wait for jobs (if any) to complete. */
+ 	rcu_for_each_leaf_node(rnp)
+ 		if (rnp->exp_need_flush)
+-			flush_work(&rnp->rew.rew_work);
++			sync_rcu_exp_select_cpus_flush_work(rnp);
+ }
+ 
+ /*
+@@ -624,17 +731,6 @@
+ 	rcu_exp_wait_wake(s);
+ }
+ 
+-/*
+- * Work-queue handler to drive an expedited grace period forward.
+- */
+-static void wait_rcu_exp_gp(struct work_struct *wp)
+-{
+-	struct rcu_exp_work *rewp;
+-
+-	rewp = container_of(wp, struct rcu_exp_work, rew_work);
+-	rcu_exp_sel_wait_wake(rewp->rew_s);
+-}
+-
+ #ifdef CONFIG_PREEMPT_RCU
+ 
+ /*
+@@ -848,7 +944,8 @@
+ 	/* Don't use workqueue during boot or from an incoming CPU. */
+ 	preempt_disable();
+ 	no_wq = rcu_scheduler_active == RCU_SCHEDULER_INIT ||
+-		!cpumask_test_cpu(smp_processor_id(), cpu_active_mask);
++		!cpumask_test_cpu(smp_processor_id(), cpu_active_mask) ||
++		!rcu_exp_worker_started();
+ 	preempt_enable();
+ 
+ 	/* Ensure that load happens before action based on it. */
+@@ -858,20 +955,19 @@
+ 	} else {
+ 		/* Marshall arguments & schedule the expedited grace period. */
+ 		rew.rew_s = s;
+-		INIT_WORK_ONSTACK(&rew.rew_work, wait_rcu_exp_gp);
+-		queue_work(rcu_gp_wq, &rew.rew_work);
++		synchronize_rcu_expedited_queue_work(&rew);
+ 	}
+ 
+ 	/* Wait for expedited grace period to complete. */
+ 	rnp = rcu_get_root();
+ 	wait_event(rnp->exp_wq[rcu_seq_ctr(s) & 0x3],
+ 		   sync_exp_work_done(s));
+-	smp_mb(); /* Workqueue actions happen before return. */
++	smp_mb(); /* Work actions happen before return. */
+ 
+ 	/* Let the next expedited grace period start. */
+ 	mutex_unlock(&rcu_state.exp_mutex);
+ 
+ 	if (likely(!no_wq))
+-		destroy_work_on_stack(&rew.rew_work);
++		synchronize_rcu_expedited_destroy_work(&rew);
+ }
+ EXPORT_SYMBOL_GPL(synchronize_rcu_expedited);

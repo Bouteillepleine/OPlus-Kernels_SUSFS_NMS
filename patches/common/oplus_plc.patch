@@ -1,0 +1,146 @@
+From 569f00d46ccac5472b520b1039523a9153d0ad1f Mon Sep 17 00:00:00 2001
+From: XxxY
+Date: Tue, 22 Dec 2026 14:04:41 +0200
+Subject: [PATCH] of: enable OPlus PLC bypass charging on the v1 charger
+
+Add oplus,plc_support to the charger node, and keep the driver from
+losing track when bypass is switched off and on again within 9 s.
+---
+ drivers/of/Makefile    |   1 +
+ drivers/of/oplus_plc.c | 111 +++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 112 insertions(+)
+ create mode 100644 drivers/of/oplus_plc.c
+
+diff --git a/drivers/of/Makefile b/drivers/of/Makefile
+index 6e1e5212f..6ea380a40 100644
+--- a/drivers/of/Makefile
++++ b/drivers/of/Makefile
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0
+ obj-y = base.o device.o platform.o property.o
++obj-$(CONFIG_ARM64) += oplus_plc.o
+ obj-$(CONFIG_OF_KOBJ) += kobj.o
+ obj-$(CONFIG_OF_DYNAMIC) += dynamic.o
+ obj-$(CONFIG_OF_FLATTREE) += fdt.o
+diff --git a/drivers/of/oplus_plc.c b/drivers/of/oplus_plc.c
+new file mode 100644
+index 000000000..ecb39a93a
+--- /dev/null
++++ b/drivers/of/oplus_plc.c
+@@ -0,0 +1,113 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* PLC bypass charging on phones with the v1 charger driver (oplus_chg.ko). */
++#include <linux/init.h>
++#include <linux/kallsyms.h>
++#include <linux/kprobes.h>
++#include <linux/module.h>
++#include <linux/notifier.h>
++#include <linux/of.h>
++#include <linux/slab.h>
++#include <linux/string.h>
++
++#define PLC_STATUS_DISABLE	2
++#define PLC_STATUS_ENABLE	3
++#define PLC_STATUS_WAIT		4
++
++#define PLC_SCAN_INSNS		16
++
++static unsigned int plc_status_off;
++
++/*
++ * oplus_plc_based_buck_setting(chip, enable), at the load of chip->plc_status.
++ *
++ * After a switch off the driver keeps plc_status at WAIT for 8 s. Enabling in
++ * that window skips the code that stops charging. Disabling again then finds
++ * plc_status already at DISABLE and skips the code that restarts it.
++ */
++static int plc_status_pre(struct kprobe *p, struct pt_regs *regs)
++{
++	int *status = (int *)(regs->regs[0] + plc_status_off);
++	int enable = (int)regs->regs[1];
++
++	if (enable == PLC_STATUS_ENABLE && *status == PLC_STATUS_WAIT)
++		WRITE_ONCE(*status, PLC_STATUS_DISABLE);
++	else if (enable == PLC_STATUS_DISABLE && *status == PLC_STATUS_DISABLE)
++		WRITE_ONCE(*status, PLC_STATUS_WAIT);
++	return 0;
++}
++NOKPROBE_SYMBOL(plc_status_pre);
++
++static struct kprobe plc_status_kp = {
++	.pre_handler = plc_status_pre,
++};
++
++/* Find "ldr wN, [x0, #off]; cmp wN, w1" and take the field offset from it. */
++static bool plc_find_status_load(const __le32 *fn)
++{
++	int i;
++
++	for (i = 0; i < PLC_SCAN_INSNS; i++) {
++		u32 ldr = le32_to_cpu(fn[i]);
++		u32 cmp = le32_to_cpu(fn[i + 1]);
++
++		if ((ldr & 0xffc003e0) != 0xb9400000)
++			continue;
++		if (cmp != (0x6b01001f | (ldr & 0x1f) << 5))
++			return false;
++		plc_status_off = ((ldr >> 10) & 0xfff) * 4;
++		plc_status_kp.addr = (kprobe_opcode_t *)&fn[i];
++		return true;
++	}
++	return false;
++}
++
++static int plc_module_notify(struct notifier_block *nb, unsigned long state,
++			     void *data)
++{
++	struct module *mod = data;
++	unsigned long fn;
++
++	if (state != MODULE_STATE_COMING || strcmp(mod->name, "oplus_chg"))
++		return NOTIFY_DONE;
++
++	/* The probe of an unloaded module is still in the kprobe table. */
++	if (plc_status_kp.addr)
++		unregister_kprobe(&plc_status_kp);
++	memset(&plc_status_kp, 0, sizeof(plc_status_kp));
++	plc_status_kp.pre_handler = plc_status_pre;
++
++	fn = kallsyms_lookup_name("oplus_chg:oplus_plc_based_buck_setting");
++	if (!fn || !plc_find_status_load((const __le32 *)fn) ||
++	    register_kprobe(&plc_status_kp))
++		pr_warn("oplus_plc: off/on fix not active\n");
++	return NOTIFY_DONE;
++}
++
++static struct notifier_block plc_module_nb = {
++	.notifier_call = plc_module_notify,
++};
++
++/* Must run before oplus_chg.ko probes. Only v1 charger nodes match. */
++static int __init oplus_plc_init(void)
++{
++	struct device_node *np;
++	struct property *prop;
++	bool found = false;
++
++	for_each_node_with_property(np, "qcom,charger_current_vooc_ma_normal") {
++		found = true;
++		if (of_property_read_bool(np, "oplus,plc_support"))
++			continue;
++		prop = kzalloc(sizeof(*prop), GFP_KERNEL);
++		if (!prop)
++			continue;
++		prop->name = "oplus,plc_support";
++		if (of_add_property(np, prop))
++			kfree(prop);
++	}
++
++	if (found)
++		register_module_notifier(&plc_module_nb);
++	return 0;
++}
++late_initcall(oplus_plc_init);
+-- 
+2.43.0
+

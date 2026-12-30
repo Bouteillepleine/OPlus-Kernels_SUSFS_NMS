@@ -1,0 +1,213 @@
+From: XxxY
+Date: Mon, 28 Dec 2026 12:00:00 +0200
+Subject: [PATCH] of: charge at up to 900 mA from a plain USB port
+
+Raise the input limit and the battery current limits together in the
+charger node and its battery nodes, never above what OPlus allows on a
+charging port.
+---
+ drivers/of/Makefile       |   1 +
+ drivers/of/oplus_usb900.c | 182 ++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 183 insertions(+)
+ create mode 100644 drivers/of/oplus_usb900.c
+
+diff --git a/drivers/of/Makefile b/drivers/of/Makefile
+index 379a0afcb..89f0c0093 100644
+--- a/drivers/of/Makefile
++++ b/drivers/of/Makefile
+@@ -10,6 +10,7 @@ obj-$(CONFIG_OF_IRQ)    += irq.o
+ obj-$(CONFIG_OF_UNITTEST) += unittest.o
+ obj-$(CONFIG_OF_RESERVED_MEM) += of_reserved_mem.o
+ obj-$(CONFIG_OF_RESOLVE)  += resolver.o
++obj-$(CONFIG_ARM64) += oplus_usb900.o
+ obj-$(CONFIG_OF_OVERLAY) += overlay.o
+ obj-$(CONFIG_OF_NUMA) += of_numa.o
+ 
+diff --git a/drivers/of/oplus_usb900.c b/drivers/of/oplus_usb900.c
+new file mode 100644
+index 000000000..00aa81400
+--- /dev/null
++++ b/drivers/of/oplus_usb900.c
+@@ -0,0 +1,182 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Charge at up to 900 mA from a plain USB port, stock stops at 500 mA. */
++#include <linux/init.h>
++#include <linux/kernel.h>
++#include <linux/minmax.h>
++#include <linux/of.h>
++#include <linux/slab.h>
++#include <linux/string.h>
++
++#define USB_MA	900
++#define USB_MW	(USB_MA * 5)
++
++/* Table rows, the same in every v2 driver: unknown, SDP, CDP, ... */
++#define ROW_SDP	1
++#define ROW_CDP	2
++
++/* The input limit, then the battery current per battery voltage. */
++static const char * const v2_tables[] __initconst = {
++	"oplus_spec,input-power-mw",
++	"oplus_spec,fccmax-ma-lv",
++	"oplus_spec,fccmax-ma-hv",
++	"oplus_spec,fccmax-ma-lv1",
++	"oplus_spec,fccmax-ma-lv2",
++	"oplus_spec,fccmax-ma-lv3",
++};
++
++/* Every board has the first three. */
++#define V2_REQUIRED	3
++
++static void __init usb900_drop(struct property *new)
++{
++	if (!new)
++		return;
++	kfree(new->name);
++	kfree(new->value);
++	kfree(new);
++}
++
++static struct property * __init usb900_copy(struct device_node *np,
++					    const char *name)
++{
++	struct property *old = of_find_property(np, name, NULL);
++	struct property *new;
++
++	if (!old || !old->value || old->length <= 0 ||
++	    old->length % sizeof(__be32))
++		return NULL;
++
++	new = kzalloc(sizeof(*new), GFP_KERNEL);
++	if (!new)
++		return NULL;
++	new->name = kstrdup(name, GFP_KERNEL);
++	new->value = kmemdup(old->value, old->length, GFP_KERNEL);
++	new->length = old->length;
++	if (new->name && new->value)
++		return new;
++
++	usb900_drop(new);
++	return NULL;
++}
++
++static bool __init usb900_apply(struct device_node *np, struct property *new)
++{
++	if (!of_update_property(np, new))
++		return true;
++
++	usb900_drop(new);
++	return false;
++}
++
++/* Battery current per temperature: scale with the input, stay within CDP. */
++static bool __init usb900_scale(struct property *fcc, int rows, u32 old_mw)
++{
++	int cells = fcc->length / sizeof(__be32);
++	int cols = cells / rows;
++	__be32 *sdp = (__be32 *)fcc->value + ROW_SDP * cols;
++	__be32 *cdp = (__be32 *)fcc->value + ROW_CDP * cols;
++	int i;
++
++	/* Too cold and too hot never charge, anything else is another layout. */
++	if (cells % rows || cols < 3 || sdp[0] || sdp[cols - 1])
++		return false;
++
++	for (i = 0; i < cols; i++) {
++		u32 ma = be32_to_cpu(sdp[i]);
++		u32 new = min_t(u64, (u64)ma * USB_MW / old_mw,
++				be32_to_cpu(cdp[i]));
++
++		if (new > ma)
++			sdp[i] = cpu_to_be32(new);
++	}
++	return true;
++}
++
++static bool __init usb900_v2(struct device_node *np)
++{
++	struct property *new[ARRAY_SIZE(v2_tables)] = {};
++	bool ok = false;
++	__be32 *mw;
++	u32 old_mw;
++	int rows, i;
++
++	for (i = 0; i < ARRAY_SIZE(new); i++) {
++		new[i] = usb900_copy(np, v2_tables[i]);
++		if (!new[i] && (i < V2_REQUIRED ||
++				of_find_property(np, v2_tables[i], NULL)))
++			goto out;
++	}
++
++	mw = new[0]->value;
++	rows = new[0]->length / sizeof(__be32);
++	if (rows <= ROW_CDP)
++		goto out;
++	old_mw = be32_to_cpu(mw[ROW_SDP]);
++	if (old_mw < 2000 || old_mw >= USB_MW ||
++	    be32_to_cpu(mw[ROW_CDP]) < USB_MW)
++		goto out;
++
++	mw[ROW_SDP] = cpu_to_be32(USB_MW);
++	for (i = 1; i < ARRAY_SIZE(new); i++)
++		if (new[i] && !usb900_scale(new[i], rows, old_mw))
++			goto out;
++
++	/* Battery tables first, the input limit only once they are in. */
++	for (i = ARRAY_SIZE(new) - 1; i >= 0; i--) {
++		if (!new[i])
++			continue;
++		ok = usb900_apply(np, new[i]);
++		new[i] = NULL;
++		if (!ok)
++			break;
++	}
++out:
++	for (i = 0; i < ARRAY_SIZE(new); i++)
++		usb900_drop(new[i]);
++	return ok;
++}
++
++/* Some boards keep the tables in a child node per battery type. */
++static bool __init usb900_wired(struct device_node *np)
++{
++	struct device_node *child;
++	bool done = usb900_v2(np);
++
++	for_each_child_of_node(np, child)
++		done |= usb900_v2(child);
++	return done;
++}
++
++static bool __init usb900_v1(struct device_node *np)
++{
++	struct property *new;
++	u32 ma, cdp;
++
++	if (of_property_read_u32(np, "qcom,input_current_usb_ma", &ma) ||
++	    of_property_read_u32(np, "qcom,input_current_cdp_ma", &cdp) ||
++	    ma < 400 || ma >= USB_MA || cdp < USB_MA)
++		return false;
++
++	new = usb900_copy(np, "qcom,input_current_usb_ma");
++	if (!new)
++		return false;
++	*(__be32 *)new->value = cpu_to_be32(USB_MA);
++	return usb900_apply(np, new);
++}
++
++/* Must run before the charger modules probe. */
++static int __init oplus_usb900_init(void)
++{
++	struct device_node *np;
++	bool done = false;
++
++	for_each_compatible_node(np, NULL, "oplus,wired")
++		done |= usb900_wired(np);
++	for_each_node_with_property(np, "qcom,input_current_usb_ma")
++		done |= usb900_v1(np);
++
++	if (done)
++		pr_info("oplus_usb900: USB port limit raised to %d mA\n", USB_MA);
++	return 0;
++}
++late_initcall(oplus_usb900_init);

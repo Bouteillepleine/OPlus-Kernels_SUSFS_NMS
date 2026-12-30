@@ -1,0 +1,959 @@
+name: Build and Release OnePlus Kernels (BakaSU)
+
+run-name: >-
+  ${{ inputs.op_target_model != '' && inputs.op_target_model || inputs.op_model }}
+  • BAKASU
+  • ${{ inputs.build_timestamp != '' && inputs.build_timestamp || 'auto timestamp' }}
+  ${{ inputs.optimize_level != 'O2' && format('• {0}', inputs.optimize_level) || '' }}
+  ${{ !inputs.enable_mlgo && '• no MLGO' || '' }}
+  ${{ !inputs.enable_afdo && '• no AutoFDO' || '' }}
+  ${{ !inputs.enable_adios && '• no ADIOS' || '' }}
+  ${{ !inputs.enable_bore && '• no BORE' || !inputs.bore_default_on && '• BORE off at boot' || '' }}
+  ${{ inputs.enable_vpnhide && '• VPNHide' || '' }}
+  ${{ inputs.patches_ref != 'pinned' && format('• patches {0}', inputs.patches_ref) || '' }}
+  ${{ inputs.susfs_ref != 'pinned' && format('• SUSFS {0}', inputs.susfs_ref || 'off') || '' }}
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: >-
+    build-bakasu-${{ inputs.caller_job && github.run_id || 'solo' }}-${{ inputs.make_release && 'release' || format('test-{0}-{1}-{2}{3}{4}{5}{6}{7}-{8}-{9}-{10}-{11}-{12}-{13}{14}{15}{16}{17}{18}', inputs.nomount_ref, inputs.optimize_level, inputs.enable_mlgo, inputs.enable_afdo, inputs.enable_adios, inputs.enable_bore, inputs.bore_default_on, inputs.enable_vpnhide, inputs.patches_ref, inputs.susfs_ref, inputs.ksu_options, inputs.vpnhide_ref, inputs.build_timestamp, inputs.clean_build, inputs.debug, inputs.rekernel_module, inputs.amneziawg_module, inputs.usb_tether_module, inputs.usb_adb_module) }}-${{ github.ref
+    }}-${{ inputs.op_target_model || inputs.op_model }}
+  cancel-in-progress: ${{ !inputs.make_release }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      make_release:
+        description: 'Create a release'
+        required: true
+        type: boolean
+        default: false
+      op_model:
+        description: 'Select the OnePlus kernels to build'
+        required: true
+        type: choice
+        options:
+          - All
+          - android17-6.18
+          - android16-6.12
+          - android15-6.6
+          - android14-6.1
+          - android13-5.15
+          - android12-5.10
+        default: All
+      op_target_model:
+        description: 'Optional exact/prefix model, or a comma-separated list: OPlus-6.1, or "OPlus-6.12-GEN5,OPlus-6.12-GEN6". Case-sensitive. Empty = all.'
+        required: false
+        type: string
+        default: ''
+      ksu_options:
+        description: 'Enter BakaSU build json. hash = pinned (the commit in .github/pins-bakasu.json), or any branch, tag or sha in Baka-SU/BakaSU.'
+        required: true
+        type: string
+        default: '[{"type":"BAKASU","hash":"pinned"}]'
+      optimize_level:
+        description: "Compiler optimization level"
+        required: true
+        type: choice
+        options: [O2, O3]
+        default: O2
+      enable_mlgo:
+        description: 'MLGO (ML-guided register allocation). ON by default; compile-time flag on targets.'
+        required: false
+        type: boolean
+        default: true
+      enable_afdo:
+        description: 'AutoFDO (AOSP profile-guided codegen). ON by default.'
+        required: false
+        type: boolean
+        default: true
+      build_timestamp:
+        description: 'Custom kernel build timestamp for uname -a, applied to EVERY device (e.g. "Fri Dec 5 02:05:55 UTC 2025"). Leave empty to use each model''s own stock timestamp from its config (ktimestamp), falling back to the current time.'
+        type: string
+        default: ''
+      mirror_toolchains:
+        description: 'Force toolchain sync before build — REQUIRED on the first run to populate the toolchain cache (auto-on for releases; ~99% of later test runs do not need it)'
+        required: false
+        type: boolean
+        default: false
+      clean_build:
+        description: 'Clean build (no ccache)'
+        type: boolean
+        default: false
+      debug:
+        description: 'Enable debug mode: dumping debug related artifacts and show some debug logs'
+        required: false
+        type: boolean
+        default: false
+      rekernel_module:
+        description: 'Also build Re-Kernel as a KSU module (ReKernel_<device>_*.zip) and attach it to the release. Only does something with an app freezer such as NoActive or Freezeit.'
+        required: false
+        type: boolean
+        default: false
+      amneziawg_module:
+        description: 'Also build AmneziaWG as a KSU module (AmneziaWG_<device>_*.zip) and attach it to the release. Gives the AmneziaWG app its kernel mode.'
+        required: false
+        type: boolean
+        default: false
+      usb_tether_module:
+        description: 'Internet from another Android phone or 4G stick over USB (RNDIS), optional module: also build it as a KSU module (UsbTether_<device>_*.zip) and attach it to the release.'
+        required: false
+        type: boolean
+        default: false
+      usb_adb_module:
+        description: 'USB debugging that turns off when the phone is unplugged or on a charger, and comes back on a PC, optional module: also attach it (UsbAdbGate_*.zip, one for all devices). It does not change the kernel.'
+        required: false
+        type: boolean
+        default: false
+      enable_adios:
+        description: 'Enable ADIOS I/O scheduler support (5.10/5.15/6.1/6.6/6.12 kernels)'
+        required: false
+        type: boolean
+        default: true
+      enable_bore:
+        description: 'Apply the KMI-safe BORE scheduler (6.12/6.6/6.1/5.15/5.10). ON by default.'
+        required: false
+        type: boolean
+        default: true
+      bore_default_on:
+        description: 'Start BORE active (sched_bore=1). ON by default.'
+        required: false
+        type: boolean
+        default: true
+      susfs_ref:
+        description: 'simonpunk/susfs4ksu ref to patch SUSFS into every kernel. pinned = the per-branch commits in .github/pins-bakasu.json, auto = the tip of the gki branch matching each device, a branch/tag/40-char SHA picks one, off (also none or -1) = build without SUSFS. Resolved to one commit per branch before any job starts.'
+        required: false
+        type: string
+        default: pinned
+      nomount_ref:
+        description: 'NoMount-Suite ref for the Prism engine src + patches. release = the latest published NoMount-Suite release (default), so the kernels and the attached Suite module match, or a branch, tag or 40-char sha. The engine ships inside the Suite repo, under hookless/.'
+        required: false
+        type: string
+        default: release
+      enable_vpnhide:
+        description: 'Patch the VPNHide in-tree backend into this build (off by default). Needs soranerai''s daemon + LSPosed app on the phone to hide anything, and adds a fixed /dev/vpnhide_ctrl node any app can stat. Refused on a release run -- set "vpnhide": true in the device configs instead, so the release notes can report it per device.'
+        required: false
+        type: boolean
+        default: false
+      vpnhide_ref:
+        description: 'soranerai/vpnhide_next_backend ref for the in-tree VPNHide backend. pinned = the commit in .github/pins-bakasu.json (default, so a rebuild patches in the same revision), or any branch, tag or 40-char sha. Pins the revision only; it does not enable anything.'
+        required: false
+        type: string
+        default: pinned
+      patches_ref:
+        description: 'kernel_patches ref for the cloaks, CVE backports and apply scripts. pinned = the commit in .github/pins.json (default), or a branch, tag or 40-char sha.'
+        required: false
+        type: string
+        default: pinned
+
+  workflow_call:
+    inputs:
+      make_release:
+        description: "Create a release (from build-kernel-all.yml, that run releases and this one only runs the release checks)"
+        required: false
+        type: boolean
+        default: false
+      op_model:
+        description: "Select the OnePlus kernels to build"
+        required: false
+        type: string
+        default: "All"
+      op_target_model:
+        description: "Optional exact/prefix model, or a comma-separated list: OPlus-6.1, or \"OPlus-6.12-GEN5,OPlus-6.12-GEN6\". Case-sensitive. Empty = all."
+        required: false
+        type: string
+        default: ""
+      ksu_options:
+        description: "Enter BakaSU build json. hash = pinned (the commit in .github/pins-bakasu.json), or any branch, tag or sha in Baka-SU/BakaSU."
+        required: false
+        type: string
+        default: "[{\"type\":\"BAKASU\",\"hash\":\"pinned\"}]"
+      optimize_level:
+        description: "Compiler optimization level"
+        required: false
+        type: string
+        default: "O2"
+      enable_mlgo:
+        description: "MLGO (ML-guided register allocation). ON by default; compile-time flag on targets."
+        required: false
+        type: boolean
+        default: true
+      enable_afdo:
+        description: "AutoFDO (AOSP profile-guided codegen). ON by default."
+        required: false
+        type: boolean
+        default: true
+      build_timestamp:
+        description: "Custom kernel build timestamp for uname -a, applied to EVERY device (e.g. \"Fri Dec 5 02:05:55 UTC 2025\"). Leave empty to use each model's own stock timestamp from its config (ktimestamp), falling back to the current time."
+        required: false
+        type: string
+        default: ""
+      mirror_toolchains:
+        description: "Force toolchain sync before build — REQUIRED on the first run to populate the toolchain cache (auto-on for releases; ~99% of later test runs do not need it)"
+        required: false
+        type: boolean
+        default: false
+      clean_build:
+        description: "Clean build (no ccache)"
+        required: false
+        type: boolean
+        default: false
+      debug:
+        description: "Enable debug mode: dumping debug related artifacts and show some debug logs"
+        required: false
+        type: boolean
+        default: false
+      rekernel_module:
+        description: "Also build Re-Kernel as a KSU module (ReKernel_<device>_*.zip) and attach it to the release. Only does something with an app freezer such as NoActive or Freezeit."
+        required: false
+        type: boolean
+        default: false
+      amneziawg_module:
+        description: "Also build AmneziaWG as a KSU module (AmneziaWG_<device>_*.zip) and attach it to the release. Gives the AmneziaWG app its kernel mode."
+        required: false
+        type: boolean
+        default: false
+      usb_tether_module:
+        description: "Internet from another Android phone or 4G stick over USB (RNDIS), optional module: also build it as a KSU module (UsbTether_<device>_*.zip) and attach it to the release."
+        required: false
+        type: boolean
+        default: false
+      usb_adb_module:
+        description: "USB debugging that turns off when the phone is unplugged or on a charger, and comes back on a PC, optional module: also attach it (UsbAdbGate_*.zip, one for all devices). It does not change the kernel."
+        required: false
+        type: boolean
+        default: false
+      enable_adios:
+        description: "Enable ADIOS I/O scheduler support (5.10/5.15/6.1/6.6/6.12 kernels)"
+        required: false
+        type: boolean
+        default: true
+      enable_bore:
+        description: "Apply the KMI-safe BORE scheduler (6.12/6.6/6.1/5.15/5.10). ON by default."
+        required: false
+        type: boolean
+        default: true
+      bore_default_on:
+        description: "Start BORE active (sched_bore=1). ON by default."
+        required: false
+        type: boolean
+        default: true
+      susfs_ref:
+        description: "simonpunk/susfs4ksu ref to patch SUSFS into every kernel. pinned = the per-branch commits in .github/pins-bakasu.json, auto = the tip of the gki branch matching each device, a branch/tag/40-char SHA picks one, off (also none or -1) = build without SUSFS. Resolved to one commit per branch before any job starts."
+        required: false
+        type: string
+        default: "pinned"
+      nomount_ref:
+        description: "NoMount-Suite ref for the Prism engine src + patches. release = the latest published NoMount-Suite release (default), so the kernels and the attached Suite module match, or a branch, tag or 40-char sha. The engine ships inside the Suite repo, under hookless/."
+        required: false
+        type: string
+        default: "release"
+      enable_vpnhide:
+        description: "Patch the VPNHide in-tree backend into this build (off by default). Needs soranerai's daemon + LSPosed app on the phone to hide anything, and adds a fixed /dev/vpnhide_ctrl node any app can stat. Refused on a release run -- set \"vpnhide\": true in the device configs instead, so the release notes can report it per device."
+        required: false
+        type: boolean
+        default: false
+      vpnhide_ref:
+        description: "soranerai/vpnhide_next_backend ref for the in-tree VPNHide backend. pinned = the commit in .github/pins-bakasu.json (default, so a rebuild patches in the same revision), or any branch, tag or 40-char sha. Pins the revision only; it does not enable anything."
+        required: false
+        type: string
+        default: "pinned"
+      patches_ref:
+        description: "kernel_patches ref for the cloaks, CVE backports and apply scripts. pinned = the commit in .github/pins.json (default), or a branch, tag or 40-char sha."
+        required: false
+        type: string
+        default: "pinned"
+      caller_job:
+        description: 'Set by build-kernel-all.yml: its job name for this manager. Skips the toolchain mirror, which the caller runs once.'
+        required: false
+        type: string
+        default: ''
+    outputs:
+      ksu_ref:
+        value: ${{ fromJSON(jobs.set-op-model.outputs.ksu_options_normalized)[0].hash }}
+      ksu_sha:
+        value: ${{ jobs.set-op-model.outputs.ksu_resolved_hash }}
+      nomount_version:
+        value: ${{ jobs.set-op-model.outputs.nomount_version }}
+      nomount_tag:
+        value: ${{ jobs.set-op-model.outputs.nomount_tag }}
+      susfs_version:
+        value: ${{ jobs.set-op-model.outputs.susfs_version }}
+      patches_ref:
+        value: ${{ jobs.set-op-model.outputs.patches_ref }}
+
+jobs:
+  set-op-model:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+      device_count: ${{ steps.set-matrix.outputs.count }}
+      ksu_resolved_hash:    ${{ steps.set-matrix.outputs.ksu_resolved_hash }}
+      ksu_options_normalized: ${{ steps.set-matrix.outputs.ksu_options_normalized }}
+      nomount_version: ${{ steps.set-matrix.outputs.nomount_version }}
+      susfs_version: ${{ steps.set-matrix.outputs.susfs_version }}
+      vpnhide_sha: ${{ steps.set-matrix.outputs.vpnhide_sha }}
+      patches_ref: ${{ steps.set-matrix.outputs.patches_ref }}
+      nomount_ref: ${{ steps.set-matrix.outputs.nomount_ref }}
+      nomount_tag: ${{ steps.set-matrix.outputs.nomount_tag }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_HTTP_TIMEOUT: 600
+    steps:
+      - name: 📥 Checkout Code (to access configs/)
+        uses: actions/checkout@v6
+
+      - name: 🔒 Pack the USB debugging module
+        if: ${{ inputs.usb_adb_module }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip=UsbAdbGate_$(sed -n 's/^version=//p' modules/usb_adb_gate/module.prop).zip
+          (cd modules/usb_adb_gate && zip -qr9 "$GITHUB_WORKSPACE/$zip" .)
+          echo "UG_ZIP=$zip" >> "$GITHUB_ENV"
+
+      - name: 📤 Upload the USB debugging module
+        if: ${{ inputs.usb_adb_module }}
+        # Every manager of an all-managers run uploads the same file, two at once may collide
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.UG_ZIP }}
+          overwrite: true
+          path: ${{ env.UG_ZIP }}
+          archive: false
+          compression-level: 0
+          retention-days: 7
+
+      - name: 🔍 Generate build matrix
+        id: set-matrix
+        shell: bash
+        env:
+          BUILD_TIMESTAMP_INPUT: ${{ inputs.build_timestamp }}
+        run: |
+          set -euo pipefail
+          echo "::group::Matrix generation"
+          
+          input="${{ inputs.op_model }}"
+          target_model="${{ inputs.op_target_model }}"
+          ksu_options_raw='${{ inputs.ksu_options }}'
+          if ! ksu_options_normalized=$(echo "$ksu_options_raw" | jq -c 'map(if .type then .type |= ascii_upcase | if .hash == null then .hash = "pinned" else . end else error("No type found") end)' 2>&1); then
+            echo "::error::ksu_options validation failed: $ksu_options_normalized"
+            exit 1
+          fi
+          # RSKSU is BakaSU's old name.
+          ksu_options_normalized="${ksu_options_normalized//\"RSKSU\"/\"BAKASU\"}"
+          if [ "$(jq -r 'map(.type) | join(",")' <<<"$ksu_options_normalized")" != BAKASU ]; then
+            echo "::error::ksu_options must hold exactly one entry, of type BAKASU"
+            exit 1
+          fi
+          
+          ksu_pin_sha=""
+          if [ "$(jq -r '.[0].hash' <<<"$ksu_options_normalized")" = pinned ]; then
+            ksu_pin_sha="$(jq -r '.ksu.sha' .github/pins-bakasu.json)"
+            [[ "$ksu_pin_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::.github/pins-bakasu.json ksu.sha is not a commit sha"; exit 1; }
+            ksu_options_normalized="$(jq -c --arg r "$(jq -r '.ksu.ref' .github/pins-bakasu.json)" '.[0].hash = $r' <<<"$ksu_options_normalized")"
+          fi
+          echo "ksu_pin_sha=$ksu_pin_sha" >> "$GITHUB_OUTPUT"
+
+          # VPNHide is pinned the same way as the root manager and SUSFS, so a
+          # rebuild of a tag patches in the same backend revision. Resolved here,
+          # once, before the matrix fans out -- not per device.
+          vpnhide_ref_in='${{ inputs.vpnhide_ref }}'
+          vpnhide_sha=""
+          if [ "$vpnhide_ref_in" = pinned ]; then
+            vpnhide_sha="$(jq -r '.vpnhide.sha // empty' .github/pins-bakasu.json)"
+            [[ "$vpnhide_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::.github/pins-bakasu.json vpnhide.sha is not a commit sha"; exit 1; }
+          fi
+          echo "vpnhide_sha=$vpnhide_sha" >> "$GITHUB_OUTPUT"
+
+          # kernel_patches is pinned the same way. The NoMount engine follows
+          # the Suite's latest published release (nomount_release.sh).
+          pin_ref() {
+            local in="$1" key="$2" sha
+            if [ "$in" = pinned ]; then
+              sha="$(jq -r --arg k "$key" '.[$k].sha // empty' .github/pins.json)"
+              [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::.github/pins.json $key.sha is not a commit sha" >&2; return 1; }
+              echo "$sha"
+            else
+              # One commit for the whole run, or jobs starting later pick up a newer push.
+              sha="$(gh api "repos/Bouteillepleine/$key/commits/${in:-main}" --jq .sha)"
+              [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::$key ref '$in' did not resolve" >&2; return 1; }
+              echo "$sha"
+            fi
+          }
+          patches_ref="$(pin_ref '${{ inputs.patches_ref }}' kernel_patches)" || exit 1
+          nm="$(bash .github/scripts/nomount_release.sh '${{ inputs.nomount_ref }}')" || exit 1
+          read -r nomount_ref nomount_tag <<< "$nm"
+          echo "NoMount engine: ${nomount_tag:+release $nomount_tag = }$nomount_ref"
+          if [ "${{ inputs.make_release }}" = true ] && [ -z "${nomount_tag:-}" ]; then
+            echo "::warning::nomount_ref was typed by hand: the latest NoMount Suite is attached and may not match this engine"
+          fi
+          echo "patches_ref=$patches_ref" >> "$GITHUB_OUTPUT"
+          echo "nomount_ref=$nomount_ref" >> "$GITHUB_OUTPUT"
+          echo "nomount_tag=${nomount_tag:-}" >> "$GITHUB_OUTPUT"
+          echo "ksu_options_normalized=$ksu_options_normalized" >> $GITHUB_OUTPUT
+          
+          echo "[" > matrix.json
+          mapfile -t all_json_files < <(find configs/ -name "*.json" -print0 | xargs -0 -n1)
+          for i in "${!all_json_files[@]}"; do
+            file="${all_json_files[$i]}"
+            if [ -f "$file" ]; then
+              jq -r '.' "$file" >> matrix.json
+              if [ $((i+1)) -lt ${#all_json_files[@]} ]; then
+                echo "," >> matrix.json
+              fi
+            fi
+          done
+          echo "]" >> matrix.json
+          
+          jq_filter="."
+          
+          case "$input" in
+            All) ;;
+            android*-*.*)
+              IFS='-' read -r av kv <<< "$input"
+              
+              jq_filter="map(select(.android_version == \"$av\" and .kernel_version == \"$kv\"))"
+              
+              echo "ℹ️  Android-Kernel filter applied: $av-$kv"
+              ;;
+            *)
+              echo "::warning::Unknown input '$input'. Using empty filter."
+              jq_filter="map(select(false))"
+              ;;
+          esac
+          
+          filtered=$(jq -c "$jq_filter" matrix.json)
+
+          if [ -n "$target_model" ]; then
+            echo "🎯 Target model filter enabled: $target_model"
+            echo "   Matching exact model OR model-<kernel version> (OP13 -> OP13-6.6.89, not OP13-X); comma-separated list allowed."
+            filtered=$(echo "$filtered" | jq -c --arg target "$target_model" '
+              ($target | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0))) as $targets
+              | map(select(. as $row
+                  | $targets
+                  | map(. as $t | $row.model == $t or (($row.model | startswith($t + "-")) and ($row.model[($t | length) + 1:] | test("^[0-9]"))))
+                  | any))
+            ')
+            unmatched=$(echo "$filtered" | jq -r --arg target "$target_model" '
+              [.[].model] as $models
+              | $target | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0))
+              | map(. as $t | select($models | any(. == $t or (startswith($t + "-") and (.[($t | length) + 1:] | test("^[0-9]")))) | not))
+              | join(", ")')
+            if [ -n "$unmatched" ]; then
+              echo "::error::op_target_model: no config named $unmatched under op_model='$input'. Models: $(jq -r '[.[].model] | sort | join(", ")' matrix.json)"
+              exit 1
+            fi
+          else
+            echo "ℹ️  No target model selected. Building all configs matching op_model='$input'."
+          fi
+
+          # Two configs for one device that resolve to the same sublevel build
+          # the same AK3 zip and collide on its name. See .github/scripts/dedupe_matrix.py.
+          echo "$filtered" > matrix_filtered.json
+          if python3 -I .github/scripts/dedupe_matrix.py matrix_filtered.json \
+               -o matrix_deduped.json --manifests manifests; then
+            filtered=$(cat matrix_deduped.json)
+          else
+            echo "::warning::matrix dedupe failed; keeping every leg"
+          fi
+          rm -f matrix_filtered.json matrix_deduped.json
+
+          count=$(jq 'length' <<<"$filtered")
+
+          filtered=$(echo "$filtered" | jq '
+            sort_by(
+              (.os_version | gsub("A"; "") | tonumber) * -1,
+              .model
+            )
+          ')
+          
+          if [ -n "${BUILD_TIMESTAMP_INPUT:-}" ] && [ "$count" -gt 1 ]; then
+            echo "::error::build_timestamp is applied to EVERY device in the run and would override each model's own stock ktimestamp on all $count of them. Narrow the run with op_target_model, or leave build_timestamp empty to use each config's ktimestamp."
+            exit 1
+          fi
+
+          if [ "$count" -eq 0 ]; then
+            echo "::error::No config files found for op_model='$input' and op_target_model='${target_model:-<empty>}' after applying filters!"
+            echo ""
+            echo "Available configurations:"
+            jq -r '.[] | "  - \(.model) (\(.os_version), \(.android_version)-\(.kernel_version))"' matrix.json
+            exit 1
+          fi
+          
+          echo "$filtered" | jq '.' > matrix.json
+          echo "$ksu_options_normalized" > ksu_temp.json
+          
+          merged_matrix=$(jq -n \
+            --slurpfile devices matrix.json \
+            --slurpfile ksu_list ksu_temp.json \
+            '[ $devices[0][] as $dev | $ksu_list[0][] as $ksu | ($dev + {ksu_type: $ksu.type, ksu_hash: $ksu.hash}) ]')
+          
+          rm ksu_temp.json
+          final_count=$(echo "$merged_matrix" | jq 'length')
+          
+          echo "✅ Found $final_count device(s) to build"
+          echo ""
+          echo "Selected devices:"
+          jq -r '.[] | "  - \(.model) (\(.os_version), \(.android_version)-\(.kernel_version), \(.ksu_type) - \(.ksu_hash))"' <<<"$merged_matrix"
+          
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          
+          ksu_type=$(echo "$ksu_options_normalized" | jq -r '.[0].type')
+          ksu_ref=$(echo "$ksu_options_normalized" | jq -r '.[0].hash')
+          ksu_ref="${ksu_pin_sha:-$ksu_ref}"
+          
+          KSU_REPO_OWNER="Baka-SU"
+          KSU_REPO_NAME="BakaSU"
+          
+          HEAD_REF="refs/heads/${ksu_ref}"
+          TAG_REF="refs/tags/${ksu_ref}"
+          
+          QUERY='query($owner: String!, $name: String!, $headRef: String!, $tagRef: String!, $objRef: String!) {
+            repository(owner: $owner, name: $name) {
+              hb: ref(qualifiedName: $headRef) { t: target { ... on Commit { o: oid } } }
+              ht: ref(qualifiedName: $tagRef) { t: target { ... on Commit { o: oid } } }
+              ho: object(expression: $objRef) { ... on Commit { o: oid } }
+            }
+          }'
+          
+          MAX_RETRIES=3
+          RETRY_COUNT=0
+          RETRY_DELAY=5 # Seconds to wait between retries
+          
+          echo "Resolving $ksu_type hash ($ksu_ref)..."
+          
+          until [ $RETRY_COUNT -ge $MAX_RETRIES ]; do
+            EXIT_CODE=0
+            RESULT=$(gh api graphql -f query="$QUERY" -f owner="$KSU_REPO_OWNER" -f name="$KSU_REPO_NAME" -f headRef="$HEAD_REF" -f tagRef="$TAG_REF" -f objRef="$ksu_ref" 2>/dev/null) || EXIT_CODE=$?
+
+            if [ $EXIT_CODE -eq 0 ] && [ ! -z "$RESULT" ]; then
+              echo "  ✅ API Success"
+              break
+            fi
+            
+            RETRY_COUNT=$((RETRY_COUNT + 1))
+            echo "::warning::API failed (Attempt $RETRY_COUNT/$MAX_RETRIES). Retrying in ${RETRY_DELAY}s..."
+            sleep $RETRY_DELAY
+          done
+          
+          if [ $RETRY_COUNT -eq $MAX_RETRIES ]; then
+            echo "::error::GitHub API unreachable. Cannot validate $ksu_ref"
+            exit 1
+          fi
+          
+          resolved_sha=$(echo "$RESULT" | jq -r '.data.repository | (.hb.t.o // .ht.t.o // .ho.o // "unknown")')
+          
+          if [ "$resolved_sha" == "unknown" ]; then
+            echo "::error::Ref/Hash '$ksu_ref' does not exist in $KSU_REPO_OWNER/$KSU_REPO_NAME"
+            exit 1
+          fi
+          
+          echo "  ✅ Resolved: $ksu_type/$ksu_ref → $resolved_sha"
+          echo "ksu_resolved_hash=$resolved_sha" >> "$GITHUB_OUTPUT"
+          
+          merged_matrix=$(echo "$merged_matrix" | jq  --arg resolved_sha "$resolved_sha" 'map(.ksu_resolved_hash = $resolved_sha)')
+          
+          mapfile -t active_keys < <(
+            echo "$merged_matrix" \
+              | jq -r '.[] | select(.NMS == true) | "\(.android_version)-\(.kernel_version)"' \
+              | sort -u
+          )
+
+          echo "🔍 NoMount (hookless) enabled for: ${active_keys[*]:-none}"
+
+
+          nomount_version="$(bash .github/scripts/nomount_version.sh "$nomount_ref")" || nomount_version="unknown"
+
+          echo "  ✅ NoMount version: $nomount_version"
+
+          # SUSFS version per kernel branch, read before anything builds so the
+          # plan can state it. susfs4ksu version-bumps each gki-* branch
+          # separately, so they can disagree; the keys come from the matrix that
+          # was just built rather than a parallel list that could drift.
+          susfs_plan="off"
+          susfs_version=""
+          SUSFS_REF='${{ inputs.susfs_ref }}'
+          # An empty susfs_ref means no SUSFS, but a workflow_dispatch string
+          # input that arrives empty is replaced by its declared default, so
+          # that branch was unreachable from the UI and the API alike. Take an
+          # explicit sentinel instead; -1 is what the standalone builder uses.
+          case "$SUSFS_REF" in off|none|-1) SUSFS_REF="" ;; esac
+          if [ -n "$SUSFS_REF" ]; then
+            susfs_plan=""
+            susfs_shas="{}"
+            for key in $(echo "$merged_matrix" | jq -r '.[] | "\(.android_version)-\(.kernel_version)"' | sort -u); do
+              branch="gki-$key"
+              case "$key" in *-6.18) branch="gki-android16-6.12" ;; esac
+              if [ "$SUSFS_REF" = pinned ]; then
+                ref="$(jq -r --arg b "$branch" '.susfs[$b] // empty' .github/pins-bakasu.json)"
+                [ -n "$ref" ] || { echo "::error::.github/pins-bakasu.json has no susfs commit for $branch"; exit 1; }
+              else
+                ref="$SUSFS_REF"; [ "$ref" = auto ] && ref="$branch"
+              fi
+              # One commit per branch for the whole run, so jobs starting later cannot pick up a newer push.
+              sha="$ref"
+              if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+                sha=""
+                for attempt in 1 2 3; do
+                  sha="$(git ls-remote https://gitlab.com/simonpunk/susfs4ksu.git "refs/heads/$ref" "refs/tags/$ref" 2>/dev/null \
+                    | awk -v r="$ref" '$2 == "refs/heads/" r { h = $1 } $2 == "refs/tags/" r "^{}" { d = $1 } $2 == "refs/tags/" r { t = $1 }
+                        END { print (h != "" ? h : (d != "" ? d : t)) }' || true)"
+                  [ -n "$sha" ] && break
+                  sleep 5
+                done
+                [ -n "$sha" ] || { echo "::error::susfs4ksu ref '$ref' did not resolve"; exit 1; }
+              fi
+              susfs_shas="$(jq -c --arg k "$key" --arg s "$sha" '. + {($k): $s}' <<<"$susfs_shas")"
+              ver=""
+              # The || true below is what makes these attempts happen. This step
+              # runs under `set -euo pipefail`, so without it a curl -f that gets
+              # an HTTP error returns 22, pipefail hands 22 to the assignment, and
+              # errexit kills the whole matrix job on attempt 1 -- the retries and
+              # the ${ver:-unknown} fallback never run. One throttled GitLab reply
+              # took down a 90-leg dispatch that way (run 41499457662). The version
+              # string is only shown and compared at release, so unknown beats dead.
+              for attempt in 1 2 3; do
+                ver="$(curl -fsSL --max-time 30 "https://gitlab.com/simonpunk/susfs4ksu/-/raw/$sha/kernel_patches/include/linux/susfs.h" 2>/dev/null \
+                  | sed -n 's/^#define[[:space:]]\+SUSFS_VERSION[[:space:]]\+"\([^"]*\)".*/\1/p' | head -n1 || true)"
+                [ -n "$ver" ] && break
+                sleep 5
+              done
+              echo "  SUSFS $branch @ ${sha:0:8}: ${ver:-unknown}"
+              susfs_plan="${susfs_plan:+$susfs_plan · }$branch ${ver:-unknown} (${sha:0:8})"
+              if [ -z "$susfs_version" ]; then
+                susfs_version="${ver:-unknown}"
+              elif [ "$susfs_version" != "${ver:-unknown}" ]; then
+                susfs_version="mixed"
+              fi
+            done
+            merged_matrix="$(jq --argjson m "$susfs_shas" 'map(.susfs_sha = $m["\(.android_version)-\(.kernel_version)"])' <<<"$merged_matrix")"
+            [ "$SUSFS_REF" = auto ] || susfs_plan="ref $SUSFS_REF · $susfs_plan"
+            echo "  SUSFS: $susfs_plan"
+          fi
+          echo "susfs_plan=$susfs_plan" >> "$GITHUB_OUTPUT"
+          echo "susfs_version=$susfs_version" >> "$GITHUB_OUTPUT"
+
+          if [ "${{ inputs.make_release }}" = "true" ] && [ "$nomount_version" = "unknown" ]; then
+            echo "::error::Could not read NM_MODULE_VERSION from NoMount-Suite@${nomount_ref}. Cannot proceed with release."
+            exit 1
+          fi
+
+          echo "nomount_version=$nomount_version" >> "$GITHUB_OUTPUT"
+          
+          merged_matrix=$(echo "$merged_matrix" | jq '
+            sort_by(
+              (.os_version | gsub("A"; "") | tonumber? // 0) * -1,
+              .model
+            )
+          ')
+          
+          echo "$merged_matrix" > final_matrix_temp.json
+          
+          wrapped=$(jq --slurp '{ include: .[] }' final_matrix_temp.json)
+          echo "matrix=$(echo "$wrapped" | jq -c .)" >> "$GITHUB_OUTPUT"
+          rm final_matrix_temp.json
+          cp matrix.json matrix-BAKASU.json
+          echo "::endgroup::"
+
+      - name: Upload build matrix
+        uses: actions/upload-artifact@v7
+        with:
+          name: matrix-BAKASU.json
+          path: matrix-BAKASU.json
+          archive: false
+          retention-days: 7
+
+      # What a release of this run needs to know, read by the release dry run.
+      - name: Save the release inputs
+        env:
+          PLAN: ${{ toJSON(steps.set-matrix.outputs) }}
+          INPUTS: ${{ toJSON(inputs) }}
+        run: |
+          jq -n '(env.PLAN | fromjson) as $p | {manager: "bakasu", kernels: ($p.count | tonumber), inputs: (env.INPUTS | fromjson),
+            outputs: {ksu_ref: ($p.ksu_options_normalized | fromjson)[0].hash, ksu_sha: $p.ksu_resolved_hash, nomount_version: $p.nomount_version,
+                      nomount_tag: ($p.nomount_tag // ""), susfs_version: $p.susfs_version, patches_ref: $p.patches_ref}}' > release-BAKASU.json
+
+      - name: Upload the release inputs
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-BAKASU.json
+          path: release-BAKASU.json
+          archive: false
+          retention-days: 7
+
+      - name: 📊 Build plan summary
+        run: |
+          ksu_type="${{ fromJSON(steps.set-matrix.outputs.ksu_options_normalized)[0].type }}"
+          ksu_ref="${{ fromJSON(steps.set-matrix.outputs.ksu_options_normalized)[0].hash }}"
+          
+          ksu_display=""
+          if [ -n "${{ steps.set-matrix.outputs.ksu_pin_sha }}" ]; then
+            ksu_display+="📌 \`$ksu_type\`, \`$ksu_ref\` pinned (\`${{ steps.set-matrix.outputs.ksu_resolved_hash }}\`)"
+          elif [[ "$ksu_ref" =~ ^[0-9a-f]{40}$ ]]; then
+            ksu_display+="📌 \`$ksu_type\`, \`$ksu_ref\`"
+          else
+            ksu_display+="🔀 \`$ksu_type\`, \`$ksu_ref\` (\`${{ steps.set-matrix.outputs.ksu_resolved_hash }}\`)"
+          fi
+          
+          build_ts_input="${{ inputs.build_timestamp }}"
+          if [ -z "$build_ts_input" ]; then
+            build_ts_display="each config's stock timestamp"
+          else
+            build_ts_display="📌 \`$build_ts_input\`"
+          fi
+          
+          # Fixes per KMI in the series this run builds against: unique NNNN-CVE-* patches,
+          # plus the 6.12 rtmutex fix that has its own step. Empty on API failure.
+          cve_counts=""; cve_all=""
+          cve_ref="${{ steps.set-matrix.outputs.patches_ref }}"
+          cve_kmis=$(gh api "repos/Bouteillepleine/kernel_patches/contents/common/cve?ref=$cve_ref" --jq '.[] | select(.type == "dir") | .name' 2>/dev/null) || cve_kmis=""
+          for k in 5.10 5.15 6.1 6.6 6.12; do
+            printf '%s\n' "$cve_kmis" | grep -qx "$k" || continue
+            ids=$(gh api "repos/Bouteillepleine/kernel_patches/contents/common/cve/$k?ref=$cve_ref" \
+                  --jq '[.[].name | select(test("^[0-9]{4}-CVE-[0-9]+-[0-9]+(\\.v[0-9]+)?\\.patch$")) | capture("^[0-9]{4}-(?<c>CVE-[0-9]+-[0-9]+)").c] | unique | .[]' 2>/dev/null) || { cve_counts=""; cve_all=""; break; }
+            if [ "$k" = 6.12 ] && gh api "repos/Bouteillepleine/kernel_patches/contents/common/cve/cve-2026-43499-rtmutex-full.patch?ref=$cve_ref" >/dev/null 2>&1; then
+              ids=$(printf '%s\nCVE-2026-43499\n' "$ids" | sort -u)
+            fi
+            n=$(printf '%s\n' "$ids" | grep -c . || true)
+            cve_all=$(printf '%s\n%s\n' "$cve_all" "$ids")
+            cve_counts="${cve_counts:+$cve_counts · }$k: **$n**"
+          done
+          [ -n "$cve_counts" ] && cve_counts="**$(printf '%s\n' "$cve_all" | grep . | sort -u | wc -l) unique** · $cve_counts"
+          {
+            echo "## 🎯 Build Plan"
+            echo ""
+            echo "> **${{ inputs.op_model }}** · **${{ steps.set-matrix.outputs.count }}** kernel(s) · KSU \`$ksu_type\` · \`${{ inputs.optimize_level }}\`${{ inputs.make_release && ' · 📦 release' || '' }}"
+            echo ""
+            echo "| Setting | Value |"
+            echo "|---------|-------|"
+            echo "| 🎯 Target | \`${{ inputs.op_model }}\` · model \`${{ inputs.op_target_model != '' && inputs.op_target_model || 'all' }}\` · **${{ steps.set-matrix.outputs.count }}** kernel(s) |"
+            echo "| 🧩 KSU | $ksu_display |"
+            echo "| ⏱️ Timestamp | $build_ts_display |"
+            echo "| ⚙️ Optimization | \`${{ inputs.optimize_level }}\` |"
+            echo "| 🧹 Clean build (no ccache) | ${{ inputs.clean_build && '✅' || '❌' }} |"
+            echo "| 📦 Create release | ${{ inputs.make_release && '✅' || '❌' }} |"
+            echo "| 🔄 Toolchain sync | ${{ (inputs.mirror_toolchains || inputs.make_release) && '✅' || '❌' }}${{ (!inputs.mirror_toolchains && inputs.make_release) && ' · auto for release' || '' }} |"
+            echo "| 🧰 ADIOS | ${{ inputs.enable_adios && '✅ requested · per-device result below' || '❌' }} |"
+            echo "| 🧠 BORE scheduler | ${{ inputs.enable_bore && '✅ requested' || '❌' }}${{ inputs.enable_bore && (inputs.bore_default_on && ' · active at boot' || ' · dormant, /proc/sys/kernel/sched_bore') || '' }}${{ inputs.enable_bore && ' · per-device result below' || '' }} |"
+            echo "| ⚡ Codegen | AutoFDO ${{ inputs.enable_afdo && '✅ where the tree has a profile' || '❌' }} · MLGO ${{ inputs.enable_mlgo && '✅ where the toolchain has the model' || '❌' }} |"
+            echo "| 🛡️ CVE backports | ${cve_counts:+$cve_counts · }critical fixes from \`kernel_patches/common/cve/<kmi>\` @ \`$(cut -c1-12 <<<'${{ steps.set-matrix.outputs.patches_ref }}')\` · per-device result below |"
+            pin() { local v; v="$(jq -r "$1 // empty" .github/pins.json)"; echo "${v:0:12}"; }
+            ak3="$(grep -ohm1 'name="AnyKernel3"[^>]*revision="[0-9a-f]\{40\}"' manifests/*.xml | head -1 | grep -o '[0-9a-f]\{40\}' | cut -c1-12)"
+            echo "| 📌 Pins | kernel_patches \`$(cut -c1-12 <<<'${{ steps.set-matrix.outputs.patches_ref }}')\` · NoMount ${{ steps.set-matrix.outputs.nomount_tag }} \`$(cut -c1-12 <<<'${{ steps.set-matrix.outputs.nomount_ref }}')\` · BBG \`$(pin .bbg.sha)\` · AK3 \`${ak3:-?}\` |"
+            echo "| 🫥 Hiding stack | NoMount${{ steps.set-matrix.outputs.susfs_plan != 'off' && ' + SUSFS' || '' }}${{ inputs.enable_vpnhide && ' + VPNHide' || '' }} |"
+            echo "| 🕵️ VPNHide | ${{ inputs.enable_vpnhide && '✅ requested · kernel half only, needs the daemon + app' || '❌ · per-device `vpnhide` key only' }} |"
+            echo "| 🧊 Re-Kernel module | ${{ inputs.rekernel_module && '✅ · \`ReKernel_DEVICE_….zip\` per device' || '❌' }} |"
+            echo "| 🔐 AmneziaWG module | ${{ inputs.amneziawg_module && '✅ · \`AmneziaWG_DEVICE_….zip\` per device' || '❌' }} |"
+            echo "| 🔌 Internet over USB module | ${{ inputs.usb_tether_module && '✅ · \`UsbTether_DEVICE_….zip\` per device' || '❌' }} |"
+            echo "| 🔒 USB debugging module | ${{ inputs.usb_adb_module && '✅ · one \`UsbAdbGate_….zip\` for all devices' || '❌' }} |"
+            echo "| 🐞 Debug artifacts | ${{ inputs.debug && '✅' || '❌' }} |"
+            echo ""
+            echo ""
+            echo "**NoMount (hookless)**: \`Bouteillepleine/NoMount-Suite\`, version \`${{ steps.set-matrix.outputs.nomount_version }}\`"
+            if [ "${{ steps.set-matrix.outputs.susfs_plan }}" != off ]; then
+              echo ""
+              echo "**SUSFS**: \`simonpunk/susfs4ksu\` · "'${{ steps.set-matrix.outputs.susfs_plan }}'
+            fi
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+          
+          
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "> **💡 Note:** Hashes are resolved at run time via API calls before builds start." >> $GITHUB_STEP_SUMMARY
+          if [ "${{ inputs.make_release }}" = true ] && [ "${{ inputs.enable_vpnhide }}" = true ]; then
+            echo "::error::enable_vpnhide is ticked on a release run. The per-device features table in the release notes is built from device config keys, so it would omit VPNHide from every device this build actually patched -- a release that under-reports what it ships. Set \"vpnhide\": true in the device configs you want it on, or untick make_release."
+            exit 1
+          fi
+
+  mirror_toolchain:
+    needs: set-op-model
+    if: ${{ !inputs.caller_job && (inputs.mirror_toolchains || inputs.make_release) }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/mirror-toolchains.yml
+    secrets: inherit
+
+  prepare_ccache:
+    name: Prepare ccache binary (download once)
+    # Optional: without it each build installs ccache itself.
+    continue-on-error: true
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download custom ccache once
+        run: |
+          set -uo pipefail
+          echo "::group::Download ccache"
+          url="https://github.com/Bouteillepleine/kernel_patches/releases/download/ccache-ecs-4be18dd2-3a259c31/ccache-x86-64"
+          sha="608f113d54e326cf40d3d94f943b0906a9874b28e4b6d45e9f7245e0a1875d47"
+          ok=0
+          for attempt in 1 2 3 4 5 6; do
+            if curl -LfsS --connect-timeout 30 --max-time 120 -H "User-Agent: Mozilla/5.0" "$url" -o ccache && [ -s ccache ]; then
+              ok=1; break
+            fi
+            echo "attempt $attempt failed (GitHub raw 504/throttle); backing off..."
+            sleep $(( attempt * 5 + RANDOM % 6 ))
+          done
+          if [ "$ok" = 1 ] && ! echo "$sha  ccache" | sha256sum -c --status -; then
+            echo "::warning::custom ccache sha256 mismatch, expected $sha"
+            ok=0
+          fi
+          if [ "$ok" = 1 ]; then
+            echo "✅ downloaded ccache once for all matrix jobs"
+          else
+            echo "::warning::custom ccache download failed; matrix jobs will fall back to the apt ccache"
+            rm -f ccache
+          fi
+          echo "::endgroup::"
+      - name: Upload ccache artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ccache-binary-BAKASU
+          path: ccache
+          retention-days: 1
+          if-no-files-found: warn
+
+  build:
+    name: build (${{ matrix.model }}, ${{ matrix.os_version }})
+    needs: [set-op-model, mirror_toolchain, prepare_ccache]
+    if: |
+      !cancelled() &&
+      needs.set-op-model.result == 'success' &&
+      (needs.mirror_toolchain.result == 'success' || needs.mirror_toolchain.result == 'skipped')
+    # For its save job. The build job in there is read-only.
+    permissions:
+      contents: write
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.set-op-model.outputs.matrix) }}
+    uses: ./.github/workflows/build-one-kernel.yml
+    with:
+      kernel: ${{ toJSON(matrix) }}
+      device_count: ${{ needs.set-op-model.outputs.device_count }}
+      ksu_type: ${{ matrix.ksu_type }}
+      ksu_branch_or_hash: ${{ matrix.ksu_resolved_hash }}
+      susfs_ref: ${{ matrix.susfs_sha || inputs.susfs_ref }}
+      nomount_ref: ${{ needs.set-op-model.outputs.nomount_ref }}
+      patches_ref: ${{ needs.set-op-model.outputs.patches_ref }}
+      vpnhide_ref: ${{ needs.set-op-model.outputs.vpnhide_sha || inputs.vpnhide_ref }}
+      optimize_level: ${{ inputs.optimize_level }}
+      build_timestamp: ${{ inputs.build_timestamp }}
+      enable_mlgo: ${{ inputs.enable_mlgo }}
+      enable_afdo: ${{ inputs.enable_afdo }}
+      enable_adios: ${{ inputs.enable_adios }}
+      enable_bore: ${{ inputs.enable_bore }}
+      bore_default_on: ${{ inputs.bore_default_on }}
+      rekernel_module: ${{ inputs.rekernel_module }}
+      amneziawg_module: ${{ inputs.amneziawg_module }}
+      usb_tether_module: ${{ inputs.usb_tether_module }}
+      enable_vpnhide: ${{ inputs.enable_vpnhide }}
+      clean_build: ${{ inputs.clean_build }}
+      debug: ${{ inputs.debug }}
+      artifact_days: ${{ inputs.make_release && 1 || 7 }}
+
+  build_report:
+    name: 📋 Build report
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    needs: [set-op-model, build]
+    if: always()
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Summarize build results
+        run: |
+          set -uo pipefail
+
+          # One 502 from the jobs API used to fail this job and redden a run whose
+          # kernels and release were all fine: the step runs under `bash -e`, so the
+          # failed command substitution exited before anything was written, and
+          # --paginate means any single page can do it. This job only writes a
+          # summary and gates nothing, so retry, then degrade to a note rather than
+          # reporting a build failure that did not happen. 100 per page 502s on every
+          # attempt once a run holds ~100 jobs; 30 per page answers.
+          jobs=""
+          got=""
+          for attempt in 1 2 3 4 5; do
+            if jobs="$(gh api --paginate \
+                "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=30" \
+                --jq '.jobs[] | select(.name|startswith("${{ inputs.caller_job && format('{0} / ', inputs.caller_job) || '' }}build (") and endswith(" / build")) | "\(.conclusion)\t\(.name)"')"; then
+              got=1
+              break
+            fi
+            echo "::warning::jobs API attempt ${attempt} failed"
+            jobs=""
+            if [ "$attempt" -lt 5 ]; then
+              sleep $((attempt * 5))
+            fi
+          done
+
+          if [ -z "$got" ]; then
+            echo "::warning::the jobs API did not answer after 5 attempts; skipping the build report"
+            {
+              echo "## 📋 Build Report"
+              echo ""
+              echo "_The jobs API did not answer, so this report could not be generated._"
+              echo "_Per-device results are on the run's own job list; this step gates nothing._"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          total=$(printf '%s\n' "$jobs" | grep -c . || true)
+          ok=$(printf '%s\n'    "$jobs" | grep -c   '^success' || true)
+          bad=$(printf '%s\n'   "$jobs" | grep -cvE '^success' || true)
+
+          {
+            echo "## 📋 Build Report"
+            echo ""
+            echo "**✅ ${ok} succeeded · ❌ ${bad} failed · ${total} total**"
+            if [ "${bad:-0}" -gt 0 ]; then
+              echo ""
+              echo "### ❌ Failed / cancelled"
+              echo ""
+              echo "| Device | Result |"
+              echo "|--------|--------|"
+              printf '%s\n' "$jobs" | grep -vE '^success' | while IFS=$'\t' read -r concl name; do
+              name="${name#"${{ inputs.caller_job && format('{0} / ', inputs.caller_job) || '' }}"}"
+                dev="${name#build (}"; dev="${dev%) / build}"
+                echo "| \`${dev}\` | ${concl:-unknown} |"
+              done
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: 🚀 Release
+    needs: [set-op-model, build]
+    if: >-
+      !cancelled() && inputs.make_release && !inputs.caller_job &&
+      needs.set-op-model.result == 'success' && needs.build.result == 'success'
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/release.yml
+    with:
+      manager: bakasu
+      ksu_ref: ${{ fromJSON(needs.set-op-model.outputs.ksu_options_normalized)[0].hash }}
+      ksu_sha: ${{ needs.set-op-model.outputs.ksu_resolved_hash }}
+      nomount_version: ${{ needs.set-op-model.outputs.nomount_version }}
+      nomount_tag: ${{ needs.set-op-model.outputs.nomount_tag }}
+      susfs_version: ${{ needs.set-op-model.outputs.susfs_version }}
+      patches_ref: ${{ needs.set-op-model.outputs.patches_ref }}
+      optimize_level: ${{ inputs.optimize_level }}
+      enable_mlgo: ${{ inputs.enable_mlgo }}
+      enable_afdo: ${{ inputs.enable_afdo }}
+      enable_adios: ${{ inputs.enable_adios }}
+      enable_bore: ${{ inputs.enable_bore }}
+      bore_default_on: ${{ inputs.bore_default_on }}
+      debug: ${{ inputs.debug }}

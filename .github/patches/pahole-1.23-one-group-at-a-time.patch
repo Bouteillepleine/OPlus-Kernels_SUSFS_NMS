@@ -1,0 +1,173 @@
+diff --git a/dwarf_loader.c b/dwarf_loader.c
+index e30b03c..63ee425 100644
+--- a/dwarf_loader.c
++++ b/dwarf_loader.c
+@@ -2034,6 +2034,10 @@ static struct tag *__die__process_tag(Dwarf_Die *die, struct cu *cu,
+ static int die__process_unit(Dwarf_Die *die, struct cu *cu, struct conf_load *conf)
+ {
+ 	do {
++		// labels in assembly files, never in BTF
++		if (conf->ignore_labels && dwarf_tag(die) == DW_TAG_label)
++			continue;
++
+ 		struct tag *tag = die__process_tag(die, cu, 1, conf);
+ 		if (tag == NULL)
+ 			return -ENOMEM;
+@@ -2993,6 +2997,108 @@ static int dwarf_cus__process_cus(struct dwarf_cus *dcus)
+ 	return __dwarf_cus__process_cus(dcus);
+ }
+ 
++/*
++ * CUs that refer to each other have to be loaded together. A ThinLTO kernel
++ * has thousands of small groups of them: find where each group ends, so that
++ * one group at a time is in memory.
++ */
++struct cu_refs {
++	Dwarf_Off lo, hi;
++};
++
++static int cu_refs__add(Dwarf_Attribute *attr, void *arg)
++{
++	struct cu_refs *refs = arg;
++	Dwarf_Die die;
++
++	if (dwarf_whatform(attr) == DW_FORM_ref_addr && dwarf_formref_die(attr, &die)) {
++		Dwarf_Off off = dwarf_dieoffset(&die);
++
++		if (off < refs->lo)
++			refs->lo = off;
++		if (off > refs->hi)
++			refs->hi = off;
++	}
++	return DWARF_CB_OK;
++}
++
++static void cu_refs__scan(struct cu_refs *refs, Dwarf_Die *first)
++{
++	Dwarf_Die die = *first, child;
++
++	do {
++		dwarf_getattrs(&die, cu_refs__add, refs, 0);
++		if (dwarf_child(&die, &child) == 0)
++			cu_refs__scan(refs, &child);
++	} while (dwarf_siblingof(&die, &die) == 0);
++}
++
++/* The start offsets of the CUs that begin a new group, ended by 0 */
++static Dwarf_Off *dwarf__cu_groups(Dwarf *dw)
++{
++	struct cu_group { Dwarf_Off start, lo, hi; } *cus = NULL;
++	Dwarf_Off off = 0, noff, *groups, min = ~0ULL, max = 0;
++	size_t cuhl, nr = 0, allocated = 0, n = 0;
++
++	while (dwarf_nextcu(dw, off, &noff, &cuhl, NULL, NULL, NULL) == 0) {
++		struct cu_refs refs = { .lo = off, .hi = off };
++		Dwarf_Die die;
++
++		if (dwarf_offdie(dw, off + cuhl, &die) == NULL)
++			goto out_free;
++		cu_refs__scan(&refs, &die);
++
++		if (nr == allocated) {
++			void *p = realloc(cus, (allocated = allocated * 2 + 1024) * sizeof(*cus));
++
++			if (p == NULL)
++				goto out_free;
++			cus = p;
++		}
++		cus[nr++] = (struct cu_group){ off, refs.lo, refs.hi };
++		off = noff;
++	}
++
++	groups = calloc(nr + 1, sizeof(*groups));
++	if (groups == NULL)
++		goto out_free;
++
++	/* .lo: the lowest reference from this CU or any later one */
++	for (size_t i = nr; i-- > 0; cus[i].lo = min)
++		if (cus[i].lo < min)
++			min = cus[i].lo;
++
++	for (size_t i = 0; i < nr; i++) {
++		if (i && max < cus[i].start && cus[i].lo >= cus[i].start)
++			groups[n++] = cus[i].start;
++		if (cus[i].hi > max)
++			max = cus[i].hi;
++	}
++	free(cus);
++	return groups;
++
++out_free:
++	free(cus);
++	return NULL;
++}
++
++static int merged_cu__process(struct cus *cus, struct cu *cu, struct conf_load *conf)
++{
++	if (cu__recode_dwarf_types(cu) != LSK__KEEPIT)
++		return DWARF_CB_ABORT;
++
++	/*
++	 * for lto build, the function return type may not be
++	 * resolved due to the return type of a subprogram is
++	 * encoded in another subprogram through abstract_origin
++	 * tag. Let us visit all subprograms again to resolve this.
++	 */
++	if (cu__resolve_func_ret_types(cu) != LSK__KEEPIT)
++		return DWARF_CB_ABORT;
++
++	return cus__finalize(cus, cu, conf) == LSK__STOP_LOADING ? DWARF_CB_ABORT : DWARF_CB_OK;
++}
++
+ static int cus__merge_and_process_cu(struct cus *cus, struct conf_load *conf,
+ 				     Dwfl_Module *mod, Dwarf *dw, Elf *elf,
+ 				     const char *filename,
+@@ -3005,6 +3111,10 @@ static int cus__merge_and_process_cu(struct cus *cus, struct conf_load *conf,
+ 	Dwarf_Off off = 0, noff;
+ 	struct cu *cu = NULL;
+ 	size_t cuhl;
++	Dwarf_Off *groups = dwarf__cu_groups(dw), *next = groups;
++
++	if (groups != NULL && *groups != 0)
++		max_hashtags__bits = 15;
+ 
+ 	while (dwarf_nextcu(dw, off, &noff, &cuhl, NULL, &pointer_size,
+ 			    &offset_size) == 0) {
+@@ -3014,6 +3124,13 @@ static int cus__merge_and_process_cu(struct cus *cus, struct conf_load *conf,
+ 		if (cu_die == NULL)
+ 			break;
+ 
++		if (next != NULL && *next != 0 && off == *next) {
++			next++;
++			if (merged_cu__process(cus, cu, conf) != DWARF_CB_OK)
++				goto out_abort;
++			cu = NULL;
++		}
++
+ 		if (cu == NULL) {
+ 			cu = cu__new("", pointer_size, build_id, build_id_len,
+ 				     filename, conf->use_obstack);
+@@ -3058,21 +3175,10 @@ static int cus__merge_and_process_cu(struct cus *cus, struct conf_load *conf,
+ 		return 0;
+ 
+ 	/* process merged cu */
+-	if (cu__recode_dwarf_types(cu) != LSK__KEEPIT)
+-		goto out_abort;
+-
+-	/*
+-	 * for lto build, the function return type may not be
+-	 * resolved due to the return type of a subprogram is
+-	 * encoded in another subprogram through abstract_origin
+-	 * tag. Let us visit all subprograms again to resolve this.
+-	 */
+-	if (cu__resolve_func_ret_types(cu) != LSK__KEEPIT)
+-		goto out_abort;
+-
+-	if (cus__finalize(cus, cu, conf) == LSK__STOP_LOADING)
++	if (merged_cu__process(cus, cu, conf) != DWARF_CB_OK)
+ 		goto out_abort;
+ 
++	free(groups);
+ 	return 0;
+ 
+ out_abort:
