@@ -51,7 +51,7 @@ android13-5.15 · OnePlus 11, 12R, Ace 2 Pro, Ace 3, Open, Nord CE4 · OPPO Find
 | OnePlus Open A16 EU | <code>5.15.197-android13-8-o-01215-gdd3606e4852a</code> | <code>#1 SMP PREEMPT Fri Nov 13 11:11:04 UTC 2026</code> |
 | OnePlus Ace 2 Pro A16 CN<br>OPPO Find X6 Pro A16 CN | <code>5.15.197-android13-8-o-01215-gebb3f44fc108</code> | <code>#1 SMP PREEMPT Thu Nov 12 10:10:56 UTC 2026</code> |
 | OnePlus 12R A16 EU/GLO/IN | <code>5.15.197-android13-8-o-01215-gf9f4c5f8e15a</code> | <code>#1 SMP PREEMPT Thu Nov 5 14:57:43 UTC 2026</code> |
-| OnePlus 11 A17 CN/GLO/IN<br>OnePlus 12R A17 IN<br>OnePlus Ace 3 A17 CN<br>OPPO Find X6 Pro A17 CN | <code>5.15.197-android13-8-o-01222-g5db9a745ae6b</code> | <code>#1 SMP PREEMPT Mon Sep 14 03:10:26 UTC 2026</code> |
+| OnePlus 11 A17 CN/EU/GLO/IN<br>OnePlus 12R A17 IN<br>OnePlus Ace 3 A17 CN<br>OPPO Find X6 Pro A17 CN | <code>5.15.197-android13-8-o-01222-g5db9a745ae6b</code> | <code>#1 SMP PREEMPT Mon Sep 14 03:10:26 UTC 2026</code> |
 | OnePlus Open A17 IN | <code>5.15.197-android13-8-o-01222-g94e548fab035</code> | <code>#1 SMP PREEMPT Thu Oct 22 03:09:59 UTC 2026</code> |
 | OPPO PLL110 A16 CN | <code>5.15.197-android13-8-o-01328-g85a48af44353</code> | <code>#1 SMP PREEMPT Fri Aug 7 08:35:48 UTC 2026</code> |
 
