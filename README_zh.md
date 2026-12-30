@@ -60,7 +60,7 @@
 目前还没有人确认一加 16 的内核能在手机上启动，我们需要你的帮助。这些内核是原厂内核加 root，或加 root 与 SUSFS，仅适用于国行 PYB110，系统 17.0.2.301 或 302。
 
 1. 需要已解锁的 Bootloader 和装有 fastboot 的电脑。请先备份数据和自己的 `boot.img`。
-2. 先阅读[发布说明](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/releases)中的一加 16 部分，再刷入仅 root 的内核：用 Kernel Flasher 刷 `AK3_OPlus-6.18_….zip`，或用 fastboot 刷 `boot_OPlus-6.18_….img`。
+2. 打开最新的[内核发布](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/releases?q=NMS)（点击标题），先阅读其中的一加 16 部分，再刷入仅 root 的内核：用 Kernel Flasher 刷 `AK3_OPlus-6.18_….zip`，或用 fastboot 刷 `boot_OPlus-6.18_….img`。
 3. 卡在开机画面？同一发布中附有用于恢复的原厂 `boot.img`，步骤见发布说明。
 4. 无论能否启动，都请[告诉我们](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new)，并附上系统版本、root 管理器和所用文件。
 
