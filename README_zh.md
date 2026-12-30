@@ -168,7 +168,7 @@
 
 发布 Release：勾选 `make_release`。在某个管理器的工作流中勾选，发布该管理器的 Release；在 Build and Release OnePlus Kernels (all root managers) 中勾选，则发布一个包含所有已勾选管理器的 Release。
 
-OnePlus 16 使用单独的工作流 OnePlus 16 test build：原厂内核加各 Root 管理器，另有一个 KernelSU Next + SUSFS 版本。目前还没有人反馈能开机。
+OnePlus 16：在上述任一工作流的 `op_model` 中选择 `android17-6.18`，会构建原厂内核加 root，以及加 root 与 SUSFS 两个版本。目前还没有人反馈能开机。发布 Release 时至少还需包含一个其他内核。
 
 发布前预览：对已完成的构建运行 Release dry run，发布说明与文件列表会写入该次运行的摘要，不会创建标签或 Release。
 
