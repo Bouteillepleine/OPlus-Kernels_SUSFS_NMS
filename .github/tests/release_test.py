@@ -276,18 +276,56 @@ t = notes(w, dict(one, SUSFS_VER="", RN_SUSFS_PER="5.10: v2.4.1 · 6.6: v2.4.0")
 check("| SUSFS | 5.10: v2.4.1 · 6.6: v2.4.0 |" in t, "notes: SUSFS versions that differ are listed")
 shutil.rmtree(w)
 
-# A kernel missing from the run stops the release.
+# Only one of the two OnePlus 16 kernels picked.
+for gone, want, wrong in (("OPlus-6.18", "`AK3_OPlus-6.18-SUSFS_<manager>_….zip` | Root and SUSFS (without SUS_MAP and OPEN_REDIRECT), for Kernel Flasher", "AK3_OPlus-6.18_"),
+                          ("OPlus-6.18-SUSFS", "`AK3_OPlus-6.18_<manager>_….zip` | Root only, for Kernel Flasher. **Start", "Root and SUSFS (")):
+    w = workspace(MGRS[3:4], [])
+    os.remove(f"{w}/downloaded-artifacts/AK3_{gone}_BAKASU_35348.zip")
+    t = notes(w, one)
+    check(want in t and wrong not in t and ("仅 root 的" in t) == (gone != "OPlus-6.18"), f"notes: without {gone} the other one has the right label")
+    shutil.rmtree(w)
+
+# A kernel missing from the run stops the release, and so does a release with only test kernels.
 with open(REPO + "/.github/workflows/release.yml", encoding="utf-8") as f:
-    keep = textwrap.dedent(re.search(r"Keep only the released managers' files\n +run: \|\n(.*?)\n\n", f.read(), re.S)[1])
-for drop, want in ((None, 0), ("OPlus-6.6", 1)):
+    flow = f.read()
+keep = textwrap.dedent(re.search(r"Keep only the released managers' files\n +run: \|\n(.*?)\n\n", flow, re.S)[1])
+for case, configs, drop, says in (("a full set passes", CONFIGS, None, ""), ("a missing kernel stops it", CONFIGS, "OPlus-6.6", "OPlus-6.6 (KSU)"),
+                                  ("only OnePlus 16 kernels stop it", [c for c in CONFIGS if c.get("bare")], None, "only OnePlus 16")):
     w = workspace(MGRS[:2], [])
     os.makedirs(w + "/matrices")
     for tag in ("KSUN", "KSU"):
-        json.dump(CONFIGS, open(f"{w}/matrices/matrix-{tag}.json", "w"))
+        json.dump(configs, open(f"{w}/matrices/matrix-{tag}.json", "w"))
     if drop:
         os.remove(f"{w}/downloaded-artifacts/AK3_{drop}_KSU_32767.zip")
     r = subprocess.run(["bash", "-c", keep], cwd=w, env=dict(os.environ, MGR_TAGS="KSUN KSU"), capture_output=True, text=True)
-    check(r.returncode == want and (not drop or f"{drop} (KSU)" in r.stdout), f"release: {'a missing kernel stops it' if drop else 'a full set passes'}")
+    check((r.returncode != 0) == bool(says) and says in r.stdout, f"release: {case}")
+    shutil.rmtree(w)
+check(flow.index("Keep only the released") < flow.index("claim_tag.sh") < flow.index("downloads_index.sh"), "release: the tag is taken after those checks, before its first use")
+
+# The SukiSU app: GitHub or one host failing leaves the others.
+for case, env, want in (("GitHub's release list is down", {"LIST": "1"}, "could not be read"), ("half a file from Codeberg", {"HALF": "1"}, "upstream release")):
+    w = tempfile.mkdtemp(prefix="release-test-")
+    shutil.copytree(REPO + "/.github/scripts", w + "/scripts")
+    os.makedirs(w + "/bin")
+    open(w + "/scripts/apk_signer_digest.py", "w").write("import sys\nsys.exit(open(sys.argv[1]).read() != 'good')\n")
+    for f, text in (("sleep", ""), ("gh", """case "$*" in
+  "release list"*) [ -z "$LIST" ] || exit 1; echo v1;;
+  "release view manager-ci"*) [ -n "$LIST" ] || echo SukiSU_Nova_v1_100-release.apk;;
+  "release download"*) while [ $# -gt 0 ]; do case "$1" in --pattern) f=$2;; --dir) d=$2;; --clobber) c=1;; esac; shift; done
+    [ -n "$c" ] || [ ! -e "$d/$f" ] || { echo "already exists" >&2; exit 1; }; printf good > "$d/$f";;
+esac"""), ("curl", """for a; do [ "$p" != -o ] || o=$a; p=$a; done
+case "$*" in
+  *codeberg*/api/*manager-ci*) echo '{"assets": [{"name": "SukiSU_Nova_v1_100-release.apk"}]}';;
+  *codeberg*/download/*) [ -z "$HALF" ] || { printf go > "$o"; exit 0; }; printf good > "$o";;
+  *) exit 22;;
+esac""")):
+        open(f"{w}/bin/{f}", "w").write("#!/bin/bash\n" + text + "\n")
+        os.chmod(f"{w}/bin/{f}", 0o755)
+    r = subprocess.run(["bash", w + "/scripts/fetch_manager_sukisu.sh"], cwd=w, capture_output=True, text=True, env=dict(
+        os.environ, LIST="", HALF="", GITHUB_REPOSITORY="", **{"PATH": w + "/bin:" + os.environ["PATH"], "DRIVER_VER": "100", "KSU_REF": "main", "KSU_SHA": "", "GH_TOKEN": "x",
+                                                              "GITHUB_ENV": w + "/env"}) | env)
+    got = open(w + "/env").read() if os.path.exists(w + "/env") else r.stdout + r.stderr
+    check(os.path.exists(w + "/managers/SukiSU_100_normal.apk") and want in got, f"SukiSU app: {case}, it still comes")
     shutil.rmtree(w)
 
 # The OnePlus 16 boot images: the stock image with another kernel in it.

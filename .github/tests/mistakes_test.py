@@ -160,6 +160,11 @@ MISTAKES = {
     "OnePlus 16 warning gone": sub(S + "release_notes.py", "Nobody has confirmed yet that these kernels start on a phone.", "Works."),
     "boot image with another phone's kernel": sub(S + "op16_boot.py", "if not have or have[1] != want:", "if not have:"),
     "stock boot.img not checked": sub(S + "op16_boot.sh", '{ echo "::error::could not get the stock boot.img of the OnePlus 16"; exit 1; }', "true"),
+    "a release with only OnePlus 16 kernels": sub(W + "release.yml", "any(.bare | not)", "any"),
+    "SUSFS test kernel called root only": sub(S + "release_notes.py", '.get("susfs") == "off"', '.get("susfs") != "x"'),
+    "SukiSU app only from GitHub": sub(S + "fetch_manager_sukisu.sh", '  family="$(grep', '  [ -n "$tags" ] || return 1\n  family="$(grep'),
+    "half an app blocks the next host": sub(S + "fetch_manager_sukisu.sh", " --clobber", ""),
+    "half a toolchain counts as mirrored": sub(W + "mirror-toolchains.yml", "| sort -r)", ")"),
     "release not a draft first": sub(S + "publish_release.sh", " \\\n  --draft", ""),
     # Sources and scripts.
     "source moved, its tree not recorded": rx(M66, KERNEL66, r"\g<1>" + "1" * 40),
