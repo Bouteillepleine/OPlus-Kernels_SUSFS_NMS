@@ -1,9 +1,10 @@
 --- a/kernel/feature/sucompat.c
 +++ b/kernel/feature/sucompat.c
-@@ -171,3 +171,4 @@
+@@ -171,4 +171,5 @@
 -    ret = escape_with_root_profile();
 +    // A uid 0 caller has its root profile already. Another escape would undo its limits.
 +    ret = current_euid().val ? escape_with_root_profile() : 0;
+     ksu_sulog_emit_pending(pending_sucompat, ret, GFP_KERNEL);
  
      pr_info("ksu_handle_execveat_sucompat: su->ksud!\n");
 --- a/kernel/supercall/dispatch.c
