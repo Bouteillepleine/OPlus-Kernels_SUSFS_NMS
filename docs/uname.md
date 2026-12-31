@@ -176,7 +176,7 @@ The 5.10 to 6.12 installers refuse the other POCO models on their current firmwa
 | POCO X6 5G A16 EEA/GLO/ID/IN/RU/TR/TW | OPlus-5.10 | <code>5.10.246-android12-9-00021-gc9ff65e4f0d7-ab15866348</code> | <code>#1 SMP PREEMPT Tue Jul 14 17:45:19 UTC 2026</code> |
 | POCO F6 Pro A16 GLO/RU/TW<br>POCO Pad C1 A16 EEA/GLO/ID/RU/TR/TW | OPlus-5.15 | <code>5.15.194-android13-8-00019-gf4321180a397-ab15212794</code> | <code>#1 SMP PREEMPT Wed Apr 15 01:39:41 UTC 2026</code> |
 | POCO F6 Pro A17 EEA | OPlus-5.15 | <code>5.15.197-android13-8-00017-g6a42d5ffa908-ab15936251</code> | <code>#1 SMP PREEMPT Fri Jul 24 09:15:28 UTC 2026</code> |
-| POCO F7 A17 EEA/GLO<br>POCO F7 Ultra A17 EEA/GLO/ID/RU/TR/TW<br>POCO F8 Pro A17 EEA/GLO/ID/RU/TR/TW | OPlus-6.6 | <code>6.6.118-android15-8-g0908354dac1b-ab16143355-4k</code> | <code>#1 SMP PREEMPT Thu Aug 20 09:40:32 UTC 2026</code> |
+| POCO F7 A17 EEA/GLO<br>POCO F7 Ultra A17 EEA/GLO/ID/RU/TR/TW<br>POCO F8 Pro A17 EEA/GLO/ID/RU/TR/TW<br>POCO X7 Pro A17 ID (the installer refuses it) | OPlus-6.6 | <code>6.6.118-android15-8-g0908354dac1b-ab16143355-4k</code> | <code>#1 SMP PREEMPT Thu Aug 20 09:40:32 UTC 2026</code> |
 | POCO M8 Power 5G A16 IN | OPlus-6.6 | <code>6.6.118-android15-8-g666ad52b8230-ab15657065-4k</code> | <code>#1 SMP PREEMPT Tue Jun 16 16:19:30 UTC 2026</code> |
 | POCO X8 A16 ID/IN/RU/TR/TW<br>POCO X8 A17 EEA | OPlus-6.6 | <code>6.6.118-android15-8-gb9cc6ec16bc8-abogki536571621-4k</code> | <code>#1 SMP PREEMPT Mon Jul 20 11:15:20 UTC 2026</code> |
 | POCO M7 5G A16 IN<br>POCO M8 5G A17 EEA/GLO<br>POCO X8 A17 GLO<br>POCO X8s A16 EEA/GLO/RU/TR | OPlus-6.6 | <code>6.6.118-android15-8-gc4127a25dcf3-ab15863337-4k</code> | <code>#1 SMP PREEMPT Wed Jul 15 13:58:53 UTC 2026</code> |
