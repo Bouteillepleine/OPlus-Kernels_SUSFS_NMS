@@ -191,6 +191,9 @@ STAR = {"en": "If these kernels work well on your phone, a ⭐ star on [this rep
         "zh": "如果这些内核在你的手机上运行良好，欢迎给[本仓库](%s)点个 ⭐ Star，让更多人能找到它们。推荐给朋友也很有帮助。谢谢！" % BASE}
 REBOOT = {"en": "Reboot, open the manager, reboot again",
           "zh": "重启，打开管理器，再重启一次"}
+# The form asks for the phone, firmware, manager and file. Short, for the 10000 characters of the releases page.
+REPORT = {"en": "**Works? Bootloops? [Press here to tell us](%s/issues/new?template=test.yml)** with your phone model." % BASE,
+          "zh": "**刷过了吗？[点此反馈](%s/issues/new?template=test.yml)**，无论正常还是无限重启。请写明机型、完整系统版本号、root 管理器和 ZIP 文件名。" % BASE}
 BACKUP = {"en": "Save your stock `boot.img` and `uname -a` on a computer, and again after every OTA",
           "zh": "将原厂 `boot.img` 与 `uname -a` 保存到电脑，每次 OTA 后重新保存"}
 BANNER = {"en": "Set your stock banner with `ksu_susfs set_uname` ([per-device strings](%s))",
@@ -280,7 +283,7 @@ def notes():
                       "Install the manager APK", REBOOT["en"], BANNER["en"] % UNAME if susfs else ""), BASE)) if KMI else
             "| Your device's `AK3_…zip` from **Downloads**<br>One manager APK from **Other files** "
             "| 1. Flash the ZIP with [Kernel Flasher](%s)<br>2. Install the manager APK<br>3. %s<br>Details: [README](%s#readme) |"
-            % (KF, REBOOT["en"], BASE), ""]
+            % (KF, REBOOT["en"], BASE), "", "> [!IMPORTANT]", "> " + REPORT["en"], ""]
 
     zh = ["<details>", "<summary><b>简体中文</b></summary>", "",
           "%s：%s。%s"
@@ -292,7 +295,7 @@ def notes():
            % (steps("zh", "选择与你的 `uname -r` 匹配的内核", BACKUP["zh"], "用 [Kernel Flasher](%s) 刷入 ZIP" % KF, "安装管理器 APK", REBOOT["zh"],
                     BANNER["zh"] % UNAME if susfs else ""), readme_zh)) if KMI else
           "| 从 **Downloads** 选择你机型的 `AK3_…zip`<br>从下方「其他文件」选择一个管理器 APK "
-          "| 1. 用 [Kernel Flasher](%s) 刷入 ZIP<br>2. 安装管理器 APK<br>3. %s<br>详见：[中文 README](%s) |" % (KF, REBOOT["zh"], readme_zh), ""]
+          "| 1. 用 [Kernel Flasher](%s) 刷入 ZIP<br>2. 安装管理器 APK<br>3. %s<br>详见：[中文 README](%s) |" % (KF, REBOOT["zh"], readme_zh), "", REPORT["zh"], ""]
     if note:
         zh += ["### 🔁 同固件内核", "", "见上方英文表格：表中内核的 `uname -r` 与原厂固件一致，Play Integrity 保持通过。", ""]
     zh += op16("zh", bare, by) + ["### 🧰 其他文件", "", "<!--OTHER_FILES_ZH-->", "", "### 🔧 构建", ""] + build_rows("zh", ver) + ["", STAR["zh"], "", "</details>", ""]
@@ -317,17 +320,14 @@ def notes():
 APK_OF = {"KSUN": r"^KernelSU_Next_", "KSU": r"^KernelSU_(?!Next)", "SUKISU": r"^SukiSU", "BAKASU": r"^BakaSU", "FINASU": r"^FinaSU"}
 SHORT = {"KSUN": "KSUN", "KSU": "KSU", "SUKISU": "SukiSU", "BAKASU": "BakaSU", "FINASU": "FinaSU"}
 TC = {
-    "en": {"intro": "One kernel per KMI for the phones and tablets listed below, built once for each root "
-                    "manager. All %d ZIPs share the same source%s.%s", "in": ", ",
+    "en": {"intro": "One kernel per KMI and root manager. All %d ZIPs share the same source%s.%s", "in": ", ",
            "dl": "| ⬇️ Download | 📲 Install |", "dl_l": "1. Find your phone and `uname -r` in **Downloads**<br>2. Pick one root manager "
                  "column<br>3. Take its APK from **Root managers**",
            "flash": "Flash the ZIP with [Kernel Flasher](%s)", "apk": "Install the manager APK", "boot": REBOOT["en"], "banner": "Set your stock banner with `ksu_susfs set_uname`",
            "more": "<br>Banners and tested phones: [README](%s)",
-           "own": "To switch managers, flash that manager's ZIP for your KMI, then install its "
-                  "APK. Don't let a manager update itself past this kernel.",
-           "mgrs": "## 👑 Root managers", "mgr_h": "| Manager | Driver | APK | |", "spoof": "Spoofed = same manager under a random "
-                   "package name. Install one of the two", "none": "Not attached to this release, needs driver %s",
-           "same": ", same on all %d", "pick": "Pick your phone, then a root manager"},
+           "own": "New manager? Flash its ZIP, then install its APK. Don't let it update past this kernel.",
+           "mgrs": "## 👑 Root managers", "mgr_h": "| Manager | Driver | APK | |", "spoof": "Spoofed = random package name. Install one of the two", "none": "Not attached to this release, needs driver %s",
+           "same": ", same on all %d", "pick": "Pick your phone"},
     "zh": {"intro": "每个 KMI 一个内核，适用于上方列出的一加、OPPO 与 Realme 手机与平板，并为每个 root 管理器各构建一次。"
                     "全部 %d 个 ZIP 使用相同源码%s。%s", "in": "、",
            "dl": "| ⬇️ 下载 | 📲 安装 |", "dl_l": "1. 在 **Downloads** 中找到与你的机型和 `uname -r` 对应的那一行<br>2. 选择一个 root 管理器列"
@@ -441,7 +441,7 @@ def combined_notes():
                 t["dl"], "|---|---|", "| %s | %s |" % (t["dl_l"], how + t["more"] % readme), ""]
 
     out = ["# " + E("RELEASE_TITLE"), ""] + head("en", BASE + "#readme")
-    out += ["> [!IMPORTANT]", "> " + TC["en"]["own"], ""]
+    out += ["> [!IMPORTANT]", "> " + REPORT["en"], ">", "> " + TC["en"]["own"], ""]
 
     rows, feats = [], {k["model"]: features(by.get(k["model"]) or {}, susfs) for k in kernels}
     # Listed once above the table; the column keeps what differs. GitHub's releases page
@@ -466,7 +466,7 @@ def combined_notes():
     cl = E("RN_CHANGELOG")
     if cl and os.path.exists(cl) and os.path.getsize(cl):
         out += ["## 📝 What changed", "", open(cl, encoding="utf-8").read().strip(), ""]
-    out += ["<details>", "<summary><b>简体中文</b></summary>", ""] + head("zh", readme_zh) + [TC["zh"]["own"], "", TC["zh"]["see"], ""]
+    out += ["<details>", "<summary><b>简体中文</b></summary>", ""] + head("zh", readme_zh) + [REPORT["zh"], "", TC["zh"]["own"], "", TC["zh"]["see"], ""]
     out += op16("zh", bare, by) + [STAR["zh"], "", "</details>", ""] + op16("en", bare, by)
     # Last, so a cut on the releases page only hits this table.
     out += (files if late else []) + ["## 🔧 Build", ""] + combined_build_rows("en", mgrs) + ["", STAR["en"]]
