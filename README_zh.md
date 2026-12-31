@@ -94,7 +94,7 @@
 <tr><td><a href="https://github.com/soranerai/vpnhide_next">VPNHide</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td colspan="7" align="center"><h3>安全</h3></td></tr>
 <tr><th>功能</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
-<tr><td><a href="https://github.com/Bouteillepleine/kernel_patches">高危 CVE 修复</a></td><td align="center">25</td><td align="center">32</td><td align="center">42</td><td align="center">43</td><td align="center">43</td><td align="center">–</td></tr>
+<tr><td><a href="https://github.com/Bouteillepleine/kernel_patches">高危 CVE 修复</a></td><td align="center">26</td><td align="center">33</td><td align="center">43</td><td align="center">44</td><td align="center">44</td><td align="center">–</td></tr>
 <tr><td><a href="https://github.com/vc-teahouse/Baseband-guard">BBG LSM</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td><a href="docs/features_zh.md#protections">谷歌内核防护</a>（CFI、影子调用栈、边界检查）</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
 <tr><td><a href="docs/features_zh.md#usb-debugging">拔线或接充电器时关闭 USB 调试</a>，接回电脑后若原先开启则自动恢复；可选模块，不影响无线调试</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td></tr>
