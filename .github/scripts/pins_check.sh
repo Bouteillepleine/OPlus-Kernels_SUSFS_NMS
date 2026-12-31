@@ -60,16 +60,18 @@ verdict() {
 } >> "$out"
 
 # Root managers.
-while IFS='|' read -r label file upstream; do
+while IFS='|' read -r label file upstream branch; do
   ref="$(pin "$file" .ksu.ref)" sha="$(pin "$file" .ksu.sha)"
+  # A pinned release is compared with the branch too.
+  [[ "$ref" != v[0-9]* ]] || ref="$branch"
   read -r st behind kf <<< "$(gh_compare "$upstream" "$sha" "$ref" kernel/)"
   v="$(verdict "$st" "$behind" "$kf" manager)"
   row "$label" "$(short "$sha")" "[$upstream@$ref](https://github.com/$upstream/commits/$ref)" "$v"
   [[ "$v" == ✅* ]] || echo "::warning::$label pin $(short "$sha"): $v"
 done <<'EOF'
-KernelSU Next|pins.json|KernelSU-Next/KernelSU-Next
-KernelSU|pins-ksu.json|tiann/KernelSU
-BakaSU|pins-bakasu.json|Baka-SU/BakaSU
+KernelSU Next|pins.json|KernelSU-Next/KernelSU-Next|dev
+KernelSU|pins-ksu.json|tiann/KernelSU|main
+BakaSU|pins-bakasu.json|Baka-SU/BakaSU|main
 EOF
 
 sha="$(pin pins-sukisu.json .ksu.sha)" ref="$(pin pins-sukisu.json .ksu.ref)"
@@ -207,8 +209,17 @@ mgr_row() {
   fi
 }
 
+# The row of a manager that comes with the pinned release, which does not expire. Fails without one.
+released_row() {
+  local label="$1" sha="$2" repo="$3" ref="$4" name
+  name="$(gh api "repos/$repo/releases/tags/$ref" --jq '[.assets[].name | select(endswith("-release.apk"))][0] // empty' 2>/dev/null)" || return 1  # gh prints the error page
+  [ -n "$name" ] || return 1
+  row "$label" "$(short "$sha")" "release $ref: \`$name\`" "✅ released"
+}
+
 while IFS='|' read -r label file upstream wf arts; do
   sha="$(pin "$file" .ksu.sha)"
+  ! released_row "$label" "$sha" "$upstream" "$(pin "$file" .ksu.ref)" || continue
   run="$(gh api "repos/$upstream/actions/workflows/$wf/runs?head_sha=$sha&per_page=20" \
          --jq '[.workflow_runs[] | select(.conclusion == "success")][0].id // empty' 2>/dev/null || true)"
   exp=""
@@ -234,14 +245,9 @@ src="no Build Manager run"
 [ -z "$run" ] || src="[run $run](https://github.com/Baka-SU/BakaSU/actions/runs/$run)"
 mgr_row "BakaSU" "$sha" "$src" "$exp"
 
-# FinaSU: the app of the pinned release, which does not expire.
+# FinaSU: the app of the pinned release.
 sha="$(pin pins-finasu.json .ksu.sha)" ref="$(pin pins-finasu.json .ksu.ref)"
-name="$(gh api "repos/LyraVoid/FinaSU/releases/tags/$ref" --jq '[.assets[].name | select(endswith("-release.apk"))][0] // empty' 2>/dev/null || true)"
-if [ -n "$name" ]; then
-  row "FinaSU" "$(short "$sha")" "release $ref: \`$name\`" "✅ released"
-else
-  mgr_row "FinaSU" "$sha" "release $ref" ""
-fi
+released_row "FinaSU" "$sha" LyraVoid/FinaSU "$ref" || mgr_row "FinaSU" "$sha" "release $ref" ""
 
 # SukiSU: the archive first (a fork also reads its source repo's), then upstream's Forgejo CI (7 days).
 sha="$(pin pins-sukisu.json .ksu.sha)"
