@@ -13,6 +13,7 @@ body:
     attributes:
       label: "Result / 结果"
       options:
+        - "Please choose / 请选择"
         - "✅ Works / 正常"
         - "⚠️ Starts, but something is broken / 能开机，但有问题"
         - "🔁 Bootloop or stuck on the logo / 无限重启或卡在开机画面"
@@ -43,6 +44,7 @@ body:
     attributes:
       label: "Root manager / Root 管理器"
       options:
+        - "Please choose / 请选择"
         - KernelSU Next
         - KernelSU
         - SukiSU Nova
