@@ -1,7 +1,7 @@
 {
   "ksu": {
-    "ref": "v2.2.3",
-    "sha": "b044a4626e2877296747018138ed328c0006a7fa"
+    "ref": "v2.3.0",
+    "sha": "34e9932bf49b947e40475aea4b28d512b0a89777"
   },
   "certificate": {
     "size": "0x02cc",
