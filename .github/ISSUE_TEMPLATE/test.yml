@@ -1,0 +1,86 @@
+name: "📱 Test report / 测试反馈"
+description: "Tell us if a kernel works, bootloops or has a problem. 反馈内核能否正常使用。"
+title: "[Test] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing! A report that everything works helps as much as a bootloop.
+        感谢测试！“一切正常”与“无限重启”的反馈同样有用。
+
+  - type: dropdown
+    id: result
+    attributes:
+      label: "Result / 结果"
+      options:
+        - "✅ Works / 正常"
+        - "⚠️ Starts, but something is broken / 能开机，但有问题"
+        - "🔁 Bootloop or stuck on the logo / 无限重启或卡在开机画面"
+        - "❌ Could not flash it / 无法刷入"
+    validations:
+      required: true
+
+  - type: input
+    id: phone
+    attributes:
+      label: "Phone and model number / 机型与型号"
+      description: "Settings > About device. 设置 > 关于本机。"
+      placeholder: "OnePlus 13, CPH2653"
+    validations:
+      required: true
+
+  - type: input
+    id: firmware
+    attributes:
+      label: "Full firmware version / 完整系统版本号"
+      description: "The whole build number, with the region. 完整版本号，包含地区。"
+      placeholder: "CPH2653_16.0.3.501(EX01)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: manager
+    attributes:
+      label: "Root manager / Root 管理器"
+      options:
+        - KernelSU Next
+        - KernelSU
+        - SukiSU Nova
+        - BakaSU
+        - FinaSU
+    validations:
+      required: true
+
+  - type: input
+    id: zip
+    attributes:
+      label: "Name of the file you flashed / 刷入的文件名"
+      placeholder: "AK3_OPlus-6.6_….zip"
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: "What works, what does not? / 哪些正常，哪些异常？"
+      description: "For example root, Wi-Fi, calls, camera, charging, fingerprint, bank apps. After a bootloop: how far it gets, and what you had flashed before. 例如 root、Wi-Fi、通话、相机、充电、指纹、银行应用。若无限重启：卡在哪一步，之前刷过什么。"
+    validations:
+      required: true
+
+  - type: input
+    id: uname
+    attributes:
+      label: "Stock kernel name / 原厂内核名称"
+      description: "Output of `uname -r` before flashing, if you have it. 刷入前 `uname -r` 的输出（如有）。"
+
+  - type: textarea
+    id: modules
+    attributes:
+      label: "Modules you use / 使用的模块"
+      placeholder: "NoMount Suite, SUSFS module, …"
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: "Logs or screenshots / 日志或截图"
+      description: "Drag files here. After a bootloop, start your stock boot.img and add the files from /sys/fs/pstore if there are any. Remove your IMEI and serial number first. 可将文件拖到此处。无限重启后，请刷回原厂 boot.img 开机，并附上 /sys/fs/pstore 中的文件（如有）。请先删除 IMEI 和序列号。"

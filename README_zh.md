@@ -19,7 +19,7 @@
 > [!WARNING]
 > 测试构建。自定义内核可能导致硬件密钥认证失效，解锁 Bootloader 会**清除全部数据**。刷入前请先备份原厂 `boot.img`。
 >
-> 如果你试用了，请[提交 issue](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new)，写明机型、固件版本、root 管理器以及哪些功能正常或异常。
+> **刷过了吗？[点此反馈](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new?template=test.yml)**，无论正常还是无限重启。请写明机型、完整系统版本号、root 管理器和 ZIP 文件名。
 
 | ⬇️ 获取内核 | 📲 安装 |
 |---|---|
@@ -53,7 +53,7 @@
 > - `OPlus-6.6`：F7、F7 Ultra、F8 Pro、X8、X8s、M7 5G、M8 5G、M8 Power 5G、C85x 5G
 > - `OPlus-6.12-GEN6`：F8 Ultra、F9 Pro、F9 Ultra
 >
-> 原厂内核名称：[docs/uname.md](docs/uname.md#poco)。如果你试用了，请[提交 issue](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new)。
+> 原厂内核名称：[docs/uname.md](docs/uname.md#poco)。如果你试用了，请[提交 issue](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new?template=test.yml)。
 
 ### 一加 16：招募测试者
 
@@ -62,7 +62,7 @@
 1. 需要已解锁的 Bootloader 和装有 fastboot 的电脑。请先备份数据和自己的 `boot.img`。
 2. 打开最新的[内核发布](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/releases?q=NMS)（点击标题），先阅读其中的一加 16 部分，再刷入仅 root 的内核：用 Kernel Flasher 刷 `AK3_OPlus-6.18_….zip`，或用 fastboot 刷 `boot_OPlus-6.18_….img`。
 3. 卡在开机画面？同一发布中附有用于恢复的原厂 `boot.img`，步骤见发布说明。
-4. 无论能否启动，都请[告诉我们](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new)，并附上系统版本、root 管理器和所用文件。
+4. 无论能否启动，都请[告诉我们](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new?template=test.yml)，并附上系统版本、root 管理器和所用文件。
 
 ### Play Integrity 与内核名称
 

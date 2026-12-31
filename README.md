@@ -19,7 +19,7 @@ Seven kernels cover the OnePlus, OPPO and Realme phones and tablets listed below
 > [!WARNING]
 > Test builds. A custom kernel can break hardware key attestation, and unlocking the bootloader wipes your data. Back up your stock `boot.img` first.
 >
-> Tried one? [Open an issue](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new) with your phone, firmware version, root manager and what works or not.
+> **Tried one? [Press here to tell us](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new?template=test.yml)**, if it works and if it bootloops. Give your phone model, full firmware version, root manager and the name of the ZIP.
 
 | ⬇️ Get a kernel | 📲 Install |
 |---|---|
@@ -53,7 +53,7 @@ If these kernels work well on your phone, a ⭐ star on this repo helps other pe
 > - `OPlus-6.6`: F7, F7 Ultra, F8 Pro, X8, X8s, M7 5G, M8 5G, M8 Power 5G, C85x 5G
 > - `OPlus-6.12-GEN6`: F8 Ultra, F9 Pro, F9 Ultra
 >
-> Stock kernel names: [docs/uname.md](docs/uname.md#poco). Tried one? [Open an issue](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new).
+> Stock kernel names: [docs/uname.md](docs/uname.md#poco). Tried one? [Open an issue](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new?template=test.yml).
 
 ### OnePlus 16: testers wanted
 
@@ -62,7 +62,7 @@ Nobody has confirmed yet that the OnePlus 16 kernels start on a phone, so we nee
 1. You need an unlocked bootloader and a computer with fastboot. Back up your data and your own `boot.img` first.
 2. Open the newest [kernel release](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/releases?q=NMS) (click its title) and read its OnePlus 16 part, then flash the kernel with root only: `AK3_OPlus-6.18_….zip` with Kernel Flasher, or `boot_OPlus-6.18_….img` with fastboot.
 3. Stuck on the logo? The same release has the stock `boot.img` to go back, and its notes show how.
-4. [Tell us](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new) if it starts or not, with your firmware version, root manager and the file you used. Both answers help.
+4. [Tell us](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new?template=test.yml) if it starts or not, with your firmware version, root manager and the file you used. Both answers help.
 
 ### Kernel name for Play Integrity
 
