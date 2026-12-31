@@ -1724,6 +1724,12 @@ if [ "$b" != 0 ]; then
   exit 1
 fi
 
+# SUSFS drops both calls. One left alone keeps type data of an old policy.
+if grep -nE 'ksu_(set|advance)_original_types\(' kernel/selinux/rules.c; then
+  echo "::error::kernel/selinux/rules.c is only half patched by SUSFS"
+  exit 1
+fi
+
 if [ -n "$(find . -name '*.rej' -print -quit)" ]; then
   echo "::error::Unexpected KernelSU-side .rej files remain:"
   find . -name '*.rej' -exec echo "=== {} ===" \; -exec cat {} \;
