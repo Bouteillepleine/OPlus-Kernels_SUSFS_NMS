@@ -58,6 +58,10 @@ STEPS = {
     "Show big ISO images as a DVD": ("${{ env.OP_BIG_ISO == 'true' && env.OP_BARE != 'true' }}", "usb_big_iso.patch"),
     "Turn on NTFS": ("${{ env.OP_NTFS == 'true' && env.OP_BARE != 'true' }}", "buffer_read_end.patch"),
     "Collect Build Stats / Validate Image": (None, "for f in switch2_probe switch2_usb_probe; do"),
+    "Keep the lock debug switch off on MediaTek": ("${{ env.OP_MODEL == 'OPlus-6.1-MTK' }}", "mtk_lock_debug_off.patch"),
+    "Add the workqueue hook of newer MediaTek firmware": ("${{ env.OP_MODEL == 'OPlus-6.1-MTK' }}", "mtk_workqueue_hook.patch"),
+    "Keep files from older builds reachable": (NOT_BARE, "f2fs_old_build_names.patch"),
+    "Apply Unicode Fix Patch": ("${{ env.OP_UNICODE == 'true' && env.OP_BARE != 'true' }}", "unicode_names_$p.patch"),
     "Pin KABI type strings": ("${{ env.OP_KABI_PIN != '' }}", ""),
     "Fix OPlus task_struct KABI slots": (NOT_BARE, "fix_oplus_task_struct_kabi.py"),
 }

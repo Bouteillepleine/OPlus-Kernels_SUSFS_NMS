@@ -2419,6 +2419,10 @@ runs:
         set -euo pipefail
         bash "$GITHUB_WORKSPACE/.github/scripts/add_bbg.sh"
         patch -p1 -F0 --no-backup-if-mismatch -d "$KERNEL_PLATFORM_FOLDER/Baseband-guard" < "$GITHUB_WORKSPACE/patches/common/bbg_fixes.patch"
+        # From 6.12 on, a security module that is not counted here pushes out the last one (bpf).
+        if [ -e "$COMMON_KERNEL_FOLDER/include/linux/lsm_count.h" ]; then
+          patch -p1 -F0 --no-backup-if-mismatch -d "$COMMON_KERNEL_FOLDER" < "$GITHUB_WORKSPACE/patches/common/bbg_lsm_slot.patch"
+        fi
 
     - name: Apply Other Patches
       if: ${{ env.OP_BARE != 'true' }}
@@ -2523,33 +2527,30 @@ runs:
         echo "✅ NTSync patch applied"
         echo "::endgroup::"
 
-    # Keep "unicode" false: the patch changes the name hash f2fs stores in /sdcard folders,
-    # so files with emoji or joiners in the name stop opening after a switch to or from stock.
-    - name: Apply Unicode Fix Patch
-      shell: bash
-      if: ${{ env.OP_UNICODE == 'true' }}
-      run: |
-        set -euo pipefail
-        echo "::group::Apply Unicode Fix patch"
-        cd "$COMMON_KERNEL_FOLDER"
-        KERNEL_VERSION="${{ env.KERNEL_VER }}"
-        MIN_VERSION="5.16"
-        
-        echo "Patching unicode!"
-        if [ "$(printf '%s\n' "$KERNEL_VERSION" "$MIN_VERSION" | sort -V | head -n1)" = "$KERNEL_VERSION" ]; then
-            patch -p1 --forward < "$KERNEL_PATCHES_FOLDER/common/unicode_bypass_fix_6.1-.patch"
-        else
-            patch -p1 --forward < "$KERNEL_PATCHES_FOLDER/common/unicode_bypass_fix_6.1+.patch"
-        fi
-
-    # Older builds had that patch on. This finds the files they saved; nothing on disk changes.
+    # Older builds stored another hash for names with invisible characters.
+    # This finds the files they saved; nothing on disk changes.
     - name: Keep files from older builds reachable
-      if: ${{ env.OP_UNICODE != 'true' && env.OP_BARE != 'true' }}
+      if: ${{ env.OP_BARE != 'true' }}
       shell: bash
       run: |
         set -euo pipefail
         cd "$COMMON_KERNEL_FOLDER"
         patch -p1 -F0 --no-backup-if-mismatch < "$GITHUB_WORKSPACE/patches/common/f2fs_old_build_names.patch"
+
+    # Names that differ only by invisible characters become different files. The hash on disk
+    # stays the stock one, so files open before and after a switch to or from stock.
+    - name: Apply Unicode Fix Patch
+      shell: bash
+      if: ${{ env.OP_UNICODE == 'true' && env.OP_BARE != 'true' }}
+      run: |
+        set -euo pipefail
+        cd "$COMMON_KERNEL_FOLDER"
+        case "$KERNEL_VER" in
+          5.10|5.15) p=5.10_5.15 ;;
+          6.1|6.6) p=6.1_6.6 ;;
+          *) p="$KERNEL_VER" ;;
+        esac
+        patch -p1 -F0 --no-backup-if-mismatch < "$GITHUB_WORKSPACE/patches/common/unicode_names_$p.patch"
 
     - name: Let the stock 6.1 game tuning module load
       if: ${{ env.OP_KERNEL_VERSION == '6.1' }}
@@ -2558,6 +2559,23 @@ runs:
         set -euo pipefail
         cd "$COMMON_KERNEL_FOLDER"
         patch -p1 -F0 --no-backup-if-mismatch < "$GITHUB_WORKSPACE/patches/6.1/oplus_game_hooks.patch"
+
+    - name: Keep the lock debug switch off on MediaTek
+      if: ${{ env.OP_MODEL == 'OPlus-6.1-MTK' }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        patch -F0 --no-backup-if-mismatch "$(realpath "$COMMON_KERNEL_FOLDER/kernel/locking/oplus_locking.c")" \
+          < "$GITHUB_WORKSPACE/patches/6.1/mtk_lock_debug_off.patch"
+
+    # The oplus_wq_dynamic_priority driver of newer firmware looks this hook up by name.
+    - name: Add the workqueue hook of newer MediaTek firmware
+      if: ${{ env.OP_MODEL == 'OPlus-6.1-MTK' }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd "$COMMON_KERNEL_FOLDER"
+        patch -p1 -F0 --no-backup-if-mismatch < "$GITHUB_WORKSPACE/patches/6.1/mtk_workqueue_hook.patch"
 
     - name: Add Tmpfs Support
       if: ${{ env.OP_BARE != 'true' }}

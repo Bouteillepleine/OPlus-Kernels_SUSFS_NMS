@@ -1,0 +1,59 @@
+--- a/drivers/android/vendor_hooks.c
++++ b/drivers/android/vendor_hooks.c
+@@ -132,6 +132,7 @@
+ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_cpu_idle_exit);
+ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_mpam_set);
+ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_wq_lockup_pool);
++EXPORT_TRACEPOINT_SYMBOL_GPL(android_rvh_alloc_and_link_pwqs);
+ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_ipi_stop);
+ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_sysrq_crash);
+ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_printk_hotplug);
+--- a/include/trace/hooks/wqlockup.h
++++ b/include/trace/hooks/wqlockup.h
+@@ -14,6 +14,16 @@
+ 	TP_PROTO(int cpu, unsigned long pool_ts),
+ 	TP_ARGS(cpu, pool_ts));
+ 
++#ifndef __GENKSYMS__
++DECLARE_RESTRICTED_HOOK(android_rvh_alloc_and_link_pwqs,
++	TP_PROTO(struct workqueue_struct *wq, int *ret, bool *skip),
++	TP_ARGS(wq, ret, skip), 1);
++#else
++DECLARE_HOOK(android_rvh_alloc_and_link_pwqs,
++	TP_PROTO(struct workqueue_struct *wq, int *ret, bool *skip),
++	TP_ARGS(wq, ret, skip));
++#endif
++
+ DECLARE_RESTRICTED_HOOK(android_rvh_create_worker,
+ 	TP_PROTO(struct task_struct *p, struct workqueue_attrs *attrs),
+ 	TP_ARGS(p, attrs), 1);
+--- a/kernel/workqueue.c
++++ b/kernel/workqueue.c
+@@ -4293,6 +4293,7 @@
+ {
+ 	bool highpri = wq->flags & WQ_HIGHPRI;
+ 	int cpu, ret;
++	bool skip = false;
+ 
+ 	if (!(wq->flags & WQ_UNBOUND)) {
+ 		wq->cpu_pwqs = alloc_percpu(struct pool_workqueue);
+@@ -4314,6 +4315,10 @@
+ 		return 0;
+ 	}
+ 
++	trace_android_rvh_alloc_and_link_pwqs(wq, &ret, &skip);
++	if (skip)
++		goto oem_skip;
++
+ 	cpus_read_lock();
+ 	if (wq->flags & __WQ_ORDERED) {
+ 		ret = apply_workqueue_attrs(wq, ordered_wq_attrs[highpri]);
+@@ -4326,6 +4331,8 @@
+ 	}
+ 	cpus_read_unlock();
+ 
++oem_skip:
++
+ 	return ret;
+ }
+ 
