@@ -13,7 +13,7 @@ Signed-off-by: Yonghong Song <yhs@fb.com>
 ---
 --- a/kernel/kallsyms.c
 +++ b/kernel/kallsyms.c
-@@ -164,26 +164,28 @@
+@@ -164,31 +164,34 @@
  	return kallsyms_relative_base - 1 - kallsyms_offsets[idx];
  }
  
@@ -56,3 +56,20 @@ Signed-off-by: Yonghong Song <yhs@fb.com>
  
  /* Lookup the address for this symbol. Returns 0 if not found. */
  unsigned long kallsyms_lookup_name(const char *name)
+ {
+ 	char namebuf[KSYM_NAME_LEN];
++	size_t len = strlen(name);
+ 	unsigned long i;
+ 	unsigned int off;
+ 
+@@ -198,7 +201,9 @@
+ 		if (strcmp(namebuf, name) == 0)
+ 			return kallsyms_sym_address(i);
+ 
+-		if (cleanup_symbol_name(namebuf) && strcmp(namebuf, name) == 0)
++		/* strstr() is slow, so skip names that start differently. */
++		if (strncmp(namebuf, name, len) == 0 &&
++		    cleanup_symbol_name(namebuf) && strcmp(namebuf, name) == 0)
+ 			return kallsyms_sym_address(i);
+ 	}
+ 	return module_kallsyms_lookup_name(name);

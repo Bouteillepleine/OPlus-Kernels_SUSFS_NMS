@@ -1,0 +1,126 @@
+--- a/fs/ext4/namei.c
++++ b/fs/ext4/namei.c
+@@ -1514,8 +1514,9 @@
+ 					return 0;
+ 				}
+ 			}
+-			return !ext4_ci_compare(parent, &cf, de->name,
+-							de->name_len, true);
++			if (ext4_ci_compare(parent, &cf, de->name,
++					    de->name_len, true))
++				return false;
+ 		}
+ 		return !ext4_ci_compare(parent, fname->usr_fname, de->name,
+ 						de->name_len, false);
+--- a/fs/f2fs/dir.c
++++ b/fs/f2fs/dir.c
+@@ -234,6 +234,7 @@
+  * Returns 1 for a match, 0 for no match, and -errno on an error.
+  */
+ static int f2fs_match_ci_name(const struct inode *dir, const struct qstr *name,
++			       const struct qstr *usr_fname,
+ 			       const u8 *de_name, u32 de_name_len)
+ {
+ 	const struct super_block *sb = dir->i_sb;
+@@ -261,6 +262,9 @@
+ 	}
+ 
+ 	res = utf8_strncasecmp_folded(um, name, &entry);
++	/* The folded name has lost its invisible characters, so compare again. */
++	if (!res)
++		res = utf8_strncasecmp(um, usr_fname, &entry);
+ 	/*
+ 	 * In strict mode, ignore invalid names.  In non-strict mode,
+ 	 * fall back to treating them as opaque byte sequences.
+@@ -288,7 +292,8 @@
+ 	if (fname->cf_name.name) {
+ 		struct qstr cf = FSTR_TO_QSTR(&fname->cf_name);
+ 
+-		return f2fs_match_ci_name(dir, &cf, de_name, de_name_len);
++		return f2fs_match_ci_name(dir, &cf, fname->usr_fname, de_name,
++					  de_name_len);
+ 	}
+ #endif
+ 	f.usr_fname = fname->usr_fname;
+@@ -909,6 +914,18 @@
+ 		de = __f2fs_find_entry(dir, &fname, &page);
+ 		F2FS_I(dir)->task = NULL;
+ 	}
++#if IS_ENABLED(CONFIG_UNICODE)
++	/* Stock opens both names as one folder, so never put them side by side. */
++	if (!de && !IS_ERR(page) && S_ISDIR(mode) && fname.cf_name.name &&
++	    f2fs_name_has_invisible(name)) {
++		struct qstr plain = FSTR_TO_QSTR(&fname.cf_name);
++		struct f2fs_filename other = fname;
++
++		other.usr_fname = &plain;
++		de = __f2fs_find_entry(dir, &other, &page);
++		F2FS_I(dir)->task = NULL;
++	}
++#endif
+ 	if (de) {
+ 		f2fs_put_page(page, 0);
+ 		err = -EEXIST;
+--- a/fs/unicode/utf8-core.c
++++ b/fs/unicode/utf8-core.c
+@@ -61,8 +61,8 @@
+ 		return -EINVAL;
+ 
+ 	do {
+-		c1 = utf8byte(&cur1);
+-		c2 = utf8byte(&cur2);
++		c1 = utf8byte_strict(&cur1);
++		c2 = utf8byte_strict(&cur2);
+ 
+ 		if (c1 < 0 || c2 < 0)
+ 			return -EINVAL;
+--- a/fs/unicode/utf8-norm.c
++++ b/fs/unicode/utf8-norm.c
+@@ -649,7 +649,7 @@
+  *  u8c->ss != NULL -> this is a repeating scan.
+  *  u8c->ccc == -1   -> this is the first scan of a repeating scan.
+  */
+-int utf8byte(struct utf8cursor *u8c)
++static int __utf8byte(struct utf8cursor *u8c, bool strict)
+ {
+ 	utf8leaf_t *leaf;
+ 	int ccc;
+@@ -692,6 +692,9 @@
+ 		/* Characters that are too new have CCC 0. */
+ 		if (utf8agetab[LEAF_GEN(leaf)] > u8c->data->maxage) {
+ 			ccc = STOPPER;
++		} else if (ccc == DECOMPOSE && strict &&
++			   *LEAF_STR(leaf) == '\0') {
++			ccc = STOPPER;
+ 		} else if (ccc == DECOMPOSE) {
+ 			u8c->len -= utf8clen(u8c->s);
+ 			u8c->p = u8c->s + utf8clen(u8c->s);
+@@ -765,8 +768,18 @@
+ 		}
+ 	}
+ }
++
++int utf8byte(struct utf8cursor *u8c)
++{
++	return __utf8byte(u8c, false);
++}
+ EXPORT_SYMBOL(utf8byte);
+ 
++int utf8byte_strict(struct utf8cursor *u8c)
++{
++	return __utf8byte(u8c, true);
++}
++
+ const struct utf8data *utf8nfdi(unsigned int maxage)
+ {
+ 	int i = ARRAY_SIZE(utf8nfdidata) - 1;
+--- a/fs/unicode/utf8n.h
++++ b/fs/unicode/utf8n.h
+@@ -105,4 +105,7 @@
+  */
+ extern int utf8byte(struct utf8cursor *u8c);
+ 
++/* Like utf8byte(), but invisible characters count. */
++extern int utf8byte_strict(struct utf8cursor *u8c);
++
+ #endif /* UTF8NORM_H */
