@@ -17,7 +17,7 @@
 七个内核覆盖下列一加、OPPO 与真我手机和平板（ColorOS、OxygenOS、realme UI），每个 KMI 代一个，6.1 分高通与联发科两个。集成 SUSFS、BORE、ADIOS、BBRv3 与 NoMount，root 可选 KernelSU、KernelSU Next、SukiSU Nova、BakaSU 或 FinaSU。
 
 > [!WARNING]
-> 测试构建，OPPO 与真我机型尚无实机测试。自定义内核可能导致硬件密钥认证失效，解锁 Bootloader 会**清除全部数据**。刷入前请先备份原厂 `boot.img`。
+> 招募测试者：必须备有自己系统版本的原厂 `boot.img`，并能使用 fastboot。自定义内核可能导致硬件密钥认证失效，解锁 Bootloader 会**清除全部数据**。
 >
 > **刷过了吗？[点此反馈](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new?template=test.yml)**，无论正常还是无限重启。请写明机型、完整系统版本号、root 管理器和 ZIP 文件名。
 
