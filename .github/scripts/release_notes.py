@@ -61,23 +61,13 @@ T = {
 # The OnePlus 16 kernels no phone has started yet. Configs with "bare" are those.
 STOCK_BOOT = E("OP16_STOCK_BOOT")
 OP16 = {
-    "en": ("## 🧪 OnePlus 16 (test build)\n\n> [!CAUTION]\n> **Nobody has confirmed yet that these kernels start on a phone.** You need an unlocked "
-           "bootloader and a computer with fastboot.\n\nOnly for the Chinese OnePlus 16 (PYB110) on 17.0.2.301 or 17.0.2.302. `uname -r` must be `%(uname)s`. "
-           "The stock kernel plus root, or root and SUSFS, and nothing else: no NoMount, no CVE fixes.\n\n"
-           "| File | What it is |\n|---|---|\n"
-           "%(rows)s| `boot_…_<manager>_….img` | The same kernels as a boot.img: `fastboot flash boot <file>` |\n"
-           "| [%(boot)s](%(dl)s/%(boot)s) | The original kernel, to go back |\n\n"
-           "- Back up your data and your own `boot.img` first.\n"
-           "- Rooted with AERA, Magisk or KernelSU LKM before? Flash the stock `init_boot` of your firmware first.\n"
-           "- Stuck on the logo? Hold Vol Down + Power, then `fastboot flash boot %(boot)s` and `fastboot reboot`.\n"
-           "- Once on 302, never flash 301 or older. With gbl-root-hawi, stay on 301.",
-           "| `AK3_%s_<manager>_….zip` | Root only, for Kernel Flasher. **Start with this one** |\n",
-           "| `AK3_%s_<manager>_….zip` | Root and SUSFS (without SUS_MAP and OPEN_REDIRECT), %s |\n",
-           "**OnePlus 16:** test build, further down"),
-    "zh": ("**一加 16（测试版）**：尚无人确认这些内核能在手机上启动。仅适用于国行 PYB110，系统 17.0.2.301 或 17.0.2.302。需要已解锁的 Bootloader 和装有 fastboot 的电脑。"
-           "刷入前请备份数据和自己的 `boot.img`。%(rows)s或对应的 `boot_….img`；如无法开机，按住音量下 + 电源键，执行 "
-           "`fastboot flash boot %(boot)s`。升级到 302 后切勿刷回 301。",
-           "先刷仅 root 的 `AK3_%s_…` ", "请刷入 root 与 SUSFS 的 `AK3_%s_…` "),
+    "en": ("**OnePlus 16: nobody has confirmed yet that these kernels start on a phone.** Only for the Chinese PYB110 on 17.0.2.301 or 302. "
+           "It's the stock kernel with %s. %sOnce on 302, never go back to 301 firmware. "
+           "[Read the guide first](%s) · [stock boot.img](%s)",
+           {"root": "root", "susfs": "root and SUSFS", "both": "root, or root and SUSFS"}, "Start with the root only ZIP. ", "docs/oneplus16.md"),
+    "zh": ("**一加 16：尚无人确认这些内核能在手机上启动。** 仅适用于国行 PYB110，系统 17.0.2.301 或 302。原厂内核加%s。%s升级到 302 后切勿降级到 301。"
+           "[请先阅读指南](%s) · [原厂 boot.img](%s)",
+           {"root": " root", "susfs": " root 与 SUSFS", "both": " root，或加 root 与 SUSFS"}, "请先刷仅 root 的 ZIP。", "docs/oneplus16_zh.md"),
 }
 
 
@@ -197,8 +187,8 @@ REPORT = {"en": "**Works? Bootloops? [Press here to tell us](%s/issues/new?templ
 ZH_TOP = "> **中文用户：** 中文说明见本页下方的“简体中文”，机型中文名与国行型号见[中文 README](%s/blob/master/README_zh.md)。" % BASE
 BACKUP = {"en": "Save your stock `boot.img` and `uname -a` on a computer, and again after every OTA",
           "zh": "将原厂 `boot.img` 与 `uname -a` 保存到电脑，每次 OTA 后重新保存"}
-BANNER = {"en": "Set your stock banner with `ksu_susfs set_uname` ([per-device strings](%s))",
-          "zh": "用 `ksu_susfs set_uname` 设置原厂版本信息（[各机型字符串](%s)）"}
+BANNER = {"en": "Play Integrity fails? [Set your kernel name](%s)",
+          "zh": "Play Integrity 无法通过？[设置内核名称](%s)"}
 
 
 def codegen(c, key):
@@ -263,15 +253,18 @@ def notes():
             kv_col = "%s-%s%s" % (m.group(1), m.group(2), " GEN" + gen.group(1) if gen else "")
             match = uname_of(d)
         rows.append("| %s | %s | `%s`%s | %s |" % (link, kv_col, match, chip(d) if KMI else "", cell))
+    for d in sorted(bare, key=lambda d: d["model"]):
+        root = d["model"] == op16_models(bare, by)[0]
+        rows.append("| [%s](%s/%s.zip)<br><sub>%s, not confirmed yet</sub> | android17-6.18 | `%s` | %s |"
+                    % (d["model"], DL, d["zip"], by[d["model"]]["covers"], op16_uname(bare, by), "Root only" if root else "🧷 SUSFS"))
 
-    n = len(devs)
     ver = devs[0]["ver"]
     cl = E("RN_CHANGELOG")
     cl = cl if cl and os.path.exists(cl) and os.path.getsize(cl) else ""
     note = subprocess.run([sys.executable, ".github/scripts/firmware_note.py"] + fw, capture_output=True, text=True).stdout.strip()
     readme_zh = "%s/blob/%s/README_zh.md" % (BASE, DOC_REF) if os.path.exists("README_zh.md") else BASE + "#readme"
 
-    UNAME = "%s/blob/%s/docs/uname.md" % (BASE, DOC_REF)
+    UNAME = {"en": "%s/blob/%s/docs/play-integrity.md" % (BASE, DOC_REF), "zh": "%s/blob/%s/docs/play-integrity_zh.md" % (BASE, DOC_REF)}
     out = ["# " + E("RELEASE_TITLE"), "", ZH_TOP, ""]
     out += ["%s: %s.%s" %
             ("One kernel per KMI for the OnePlus, OPPO and Realme phones and tablets listed under **Downloads**" if KMI else
@@ -279,9 +272,9 @@ def notes():
              ", ".join(x for x in (ROOT + " root", contents("en", built)) if x), nomount_line("en", built)), ""]
     out += ["| ⬇️ Download | 📲 Install |", "|---|---|",
             ("| Your KMI's `AK3_…zip` from **Downloads**<br>One manager APK from **Other files** "
-             "| %s<br>Tested phones: [README](%s#readme) |"
+             "| %s<br>Details: [README](%s#readme) |"
              % (steps("en", "Pick the kernel whose `uname -r` matches yours", BACKUP["en"], "Flash the ZIP with [Kernel Flasher](%s)" % KF,
-                      "Install the manager APK", REBOOT["en"], BANNER["en"] % UNAME if susfs else ""), BASE)) if KMI else
+                      "Install the manager APK", REBOOT["en"], BANNER["en"] % UNAME["en"] if susfs else ""), BASE)) if KMI else
             "| Your device's `AK3_…zip` from **Downloads**<br>One manager APK from **Other files** "
             "| 1. Flash the ZIP with [Kernel Flasher](%s)<br>2. Install the manager APK<br>3. %s<br>Details: [README](%s#readme) |"
             % (KF, REBOOT["en"], BASE), "", "> [!IMPORTANT]", "> " + REPORT["en"], ""]
@@ -292,9 +285,9 @@ def notes():
              "、".join(x for x in (ROOT + " root", contents("zh", built)) if x), nomount_line("zh", built)), "",
           "| ⬇️ 下载 | 📲 安装 |", "|---|---|",
           ("| 从 **Downloads** 选择你 KMI 的 `AK3_…zip`<br>从下方「其他文件」选择一个管理器 APK "
-           "| %s<br>已测试机型：[中文 README](%s) |"
+           "| %s<br>详见：[中文 README](%s) |"
            % (steps("zh", "选择与你的 `uname -r` 匹配的内核", BACKUP["zh"], "用 [Kernel Flasher](%s) 刷入 ZIP" % KF, "安装管理器 APK", REBOOT["zh"],
-                    BANNER["zh"] % UNAME if susfs else ""), readme_zh)) if KMI else
+                    BANNER["zh"] % UNAME["zh"] if susfs else ""), readme_zh)) if KMI else
           "| 从 **Downloads** 选择你机型的 `AK3_…zip`<br>从下方「其他文件」选择一个管理器 APK "
           "| 1. 用 [Kernel Flasher](%s) 刷入 ZIP<br>2. 安装管理器 APK<br>3. %s<br>详见：[中文 README](%s) |" % (KF, REBOOT["zh"], readme_zh), "", REPORT["zh"], ""]
     if note:
@@ -307,7 +300,7 @@ def notes():
     if note:
         out += [note, ""]
     out += ["## 🧰 Other files", "", "<!--OTHER_FILES-->", ""]
-    out += ["## 📦 Downloads (%d)" % n, "", "<details>", "<summary>Pick your device</summary>", "",
+    out += ["## 📦 Downloads", "", "<details>", "<summary>Pick your device</summary>", "",
             "**Feature key:** " + " · ".join(i for _, i in ICONS if i in used), "",
             ("| Model | KMI | Your `uname -r` | Features |" if KMI else "| Model | Kernel Version | Must match your `uname -r` | Features |"), "|---|---|---|---|"] + rows + ["", "</details>", ""]
     out += op16("en", bare, by)
@@ -319,48 +312,50 @@ def notes():
 # Combined release: every root manager's build of the same kernels. RN_COMBINED lists the managers
 # in column order: [{"name": "KernelSU Next", "tag": "KSUN", "ref": "dev", "sha": "<40 hex>"}, ...].
 APK_OF = {"KSUN": r"^KernelSU_Next_", "KSU": r"^KernelSU_(?!Next)", "SUKISU": r"^SukiSU", "BAKASU": r"^BakaSU", "FINASU": r"^FinaSU"}
-SHORT = {"KSUN": "KSUN", "KSU": "KSU", "SUKISU": "SukiSU", "BAKASU": "BakaSU", "FINASU": "FinaSU"}
 TC = {
-    "en": {"intro": "All %d ZIPs share the same source%s.%s", "in": ", ",
-           "dl": "| ⬇️ Download | 📲 Install |", "dl_l": "1. Find your phone and `uname -r` in **Downloads**<br>2. Pick one root manager "
-                 "column<br>3. Take its APK from **Root managers**",
-           "flash": "Flash the ZIP with [Kernel Flasher](%s)", "apk": "Install the manager APK", "boot": REBOOT["en"], "banner": "Set your stock banner with `ksu_susfs set_uname`",
-           "more": "<br>Banners and tested phones: [README](%s)",
-           "own": "New manager? Flash its ZIP, then install its APK. Don't let it update past this kernel.",
-           "mgrs": "## 👑 Root managers", "mgr_h": "| Manager | Driver | APK | |", "spoof": "Spoofed = random package name. Install one", "none": "Not attached to this release, needs driver %s",
+    "en": {"intro": "One kernel per KMI and root manager%s ([all features](%s)).%s", "in": ", with ",
+           "dl": "| ⬇️ Download | 📲 Install |", "dl_l": "1. Find your phone and `uname -r` under **Which kernel?**<br>2. Go to your root manager's row in **Downloads**"
+                 "<br>3. Take its app and the ZIP of your kernel",
+           "flash": "Flash the ZIP with [Kernel Flasher](%s)", "apk": "Install the app", "boot": REBOOT["en"],
+           "more": "<br>Details: [README](%s)", "features": "docs/features.md",
+           "own": "New manager? Flash its ZIP, then install its app. Don't let it update past this kernel.",
+           "spoof": "Spoofed: the same app under a random package name. Install one of the two.", "none": "Not attached to this release, needs driver %s",
            "same": ", same on all %d"},
-    "zh": {"intro": "每个 KMI 一个内核，适用于上方列出的一加、OPPO 与 Realme 手机与平板，并为每个 root 管理器各构建一次。"
-                    "全部 %d 个 ZIP 使用相同源码%s。%s", "in": "、",
-           "dl": "| ⬇️ 下载 | 📲 安装 |", "dl_l": "1. 在 **Downloads** 中找到与你的机型和 `uname -r` 对应的那一行<br>2. 选择一个 root 管理器列"
-                 "<br>3. 从 **Root managers** 取同一列的管理器 APK",
-           "flash": "用 [Kernel Flasher](%s) 刷入 ZIP", "apk": "安装同一列的管理器 APK", "boot": REBOOT["zh"], "banner": BANNER["zh"],
-           "more": "<br>已测试机型：[中文 README](%s)",
-           "own": "要更换管理器，请刷入该管理器对应你 KMI 的 ZIP，再安装其 APK。不要让管理器自动更新到超出本内核的版本。",
-           "see": "管理器 APK、其他文件与构建信息见上方的 **Root managers**、**Other files** 与 "
-                  "**Build** 表格。"},
+    "zh": {"intro": "每个 KMI 与 root 管理器各一个内核%s（[全部功能](%s)）。%s", "in": "，包含 ",
+           "dl": "| ⬇️ 下载 | 📲 安装 |", "dl_l": "1. 在上方 **Which kernel?** 表格中找到你的机型并核对 `uname -r`<br>2. 在 **Downloads** 表格中找到你的 root 管理器所在行"
+                 "<br>3. 从该行下载管理器应用，以及你的内核对应的 ZIP",
+           "flash": "用 [Kernel Flasher](%s) 刷入 ZIP", "apk": "安装该行的管理器应用", "boot": REBOOT["zh"],
+           "more": "<br>详见：[中文 README](%s)", "features": "docs/features_zh.md",
+           "own": "要更换管理器，请先刷入该管理器所在行中你内核的 ZIP，再安装其应用。不要让管理器自动更新到超出本内核的版本。",
+           "see": "spoofed 为使用随机包名的同一应用，二选一安装。其他文件与构建信息见 **Other files** 与 **Build** 表格。"},
 }
 
 
 def split_bare(devs, by):
-    """The normal kernels, and the OnePlus 16 ones that get their own section."""
+    """The normal kernels, and the OnePlus 16 ones."""
     bare = [d for d in devs if on((by.get(d["model"]) or {}).get("bare"))]
     return [d for d in devs if d not in bare], bare
+
+
+def op16_models(bare, by):
+    """The root only one and the one with SUSFS. Either can be picked alone."""
+    root = next((d["model"] for d in bare if by[d["model"]].get("susfs") == "off"), "")
+    return root, next((d["model"] for d in bare if d["model"] != root), "")
+
+
+def op16_uname(bare, by):
+    c = by[bare[0]["model"]]
+    return "-".join([bare[0]["kv"].split("-", 1)[-1], c["android_version"], c["uname"]])
 
 
 def op16(lang, bare, by):
     if not bare:
         return []
-    c = by[bare[0]["model"]]
-    # Either of the two can be picked alone.
-    root = next((d["model"] for d in bare if by[d["model"]].get("susfs") == "off"), "")
-    susfs = next((d["model"] for d in bare if d["model"] != root), "")
-    text = OP16[lang]
-    if lang == "en":
-        rows = (text[1] % root if root else "") + (text[2] % (susfs, "once the root only one starts" if root else "for Kernel Flasher") if susfs else "")
-    else:
-        rows = text[1] % root if root else text[2] % susfs
-    f = {"uname": "-".join([bare[0]["kv"].split("-", 1)[-1], c["android_version"], c["uname"]]), "rows": rows, "boot": STOCK_BOOT, "dl": DL}
-    return [text[0] % f, ""]
+    root, susfs = op16_models(bare, by)
+    text, kinds, first, guide = OP16[lang]
+    both = root and susfs
+    return [text % (kinds["both" if both else "root" if root else "susfs"], first if both else "",
+                    "%s/blob/%s/%s" % (BASE, DOC_REF, guide), "%s/%s" % (DL, STOCK_BOOT)), ""]
 
 
 def managers():
@@ -376,17 +371,37 @@ def managers():
     return devs, out
 
 
-def mgr_rows(lang, mgrs):
-    t = TC[lang]
-    rows = [t["mgr_h"], "|---|---|---|---|"]
+def kernel_rows(kernels, bare, by):
+    """Which kernel is for which phone."""
+    rows = ["| Kernel / 内核 | `uname -r` | Phones / 机型 |", "|---|---|---|"]
+    for k in kernels:
+        rows.append("| **%s** | `%s`%s | %s |" % (k["model"], uname_of(k), chip(k), phones((by.get(k["model"]) or {}).get("covers") or "") or "–"))
+    if bare:
+        rows.append("| **%s** | `%s` | %s (not confirmed yet / 尚未确认) |" % (bare[0]["model"].replace("-SUSFS", ""), op16_uname(bare, by), by[bare[0]["model"]]["covers"]))
+    return rows
+
+
+def app_cell(m):
+    a = m["apks"]
+    if not a:
+        return TC["en"]["none"] % m["ver"]
+    cell = "<br>".join("[%s](%s/%s)" % ("spoofed" if "spoofed" in x else "app", DL, x) for x in a)
+    old = older_build(a[0], m["ver"])
+    return cell + ("<br>⚠️ " + T["en"]["older"] % (old, m["ver"]) if old else "")
+
+
+def mgr_rows(kernels, bare, by, devs, mgrs):
+    """One row per root manager: its app and all its kernels."""
+    have = {(d["model"], d["tag"]): d["zip"] for d in devs + bare}
+    zip_of = lambda model, m, text: "[%s](%s/%s.zip)" % (text, DL, have[(model, m["tag"])]) if (model, m["tag"]) in have else ""
+    root, susfs = op16_models(bare, by)
+    cols = [k["model"].replace("OPlus-", "") for k in kernels] + ([(root or susfs).replace("OPlus-", "").replace("-SUSFS", "") + "<br>OnePlus 16, not confirmed"] if bare else [])
+    rows = ["| Root manager / 管理器 | App / 应用 | " + " | ".join(cols) + " |", "|" + "---|" * (len(cols) + 2)]
     for m in mgrs:
-        a = m["apks"]
-        cell = ("[APK](%s/%s)" % (DL, a[0]) if len(a) == 1 else
-                " · ".join("[%s](%s/%s)" % ("spoofed" if "spoofed" in x else "normal", DL, x) for x in a) if a else t["none"] % m["ver"])
-        old = older_build(a[0], m["ver"]) if a else ""
-        if old:
-            cell += "<br>⚠️ " + T[lang]["older"] % (old, m["ver"])
-        rows.append("| %s | %s | %s | %s |" % (m["name"], m["ver"], cell, t["spoof"] if len(a) > 1 else ""))
+        cells = [zip_of(k["model"], m, "ZIP") or "–" for k in kernels]
+        if bare:
+            cells.append("<br>".join(x for x in (root and zip_of(root, m, "root only"), susfs and zip_of(susfs, m, "SUSFS")) if x) or "–")
+        rows.append("| **%s** %s | %s | %s |" % (m["name"], m["ver"], app_cell(m), " | ".join(cells)))
     return rows
 
 
@@ -425,51 +440,34 @@ def combined_notes():
         sys.exit("no AK3 zips for the managers in RN_COMBINED besides the test kernels")
     susfs = E("SUSFS_VER") or E("RN_SUSFS_PER")
     kernels, seen = [], set()
-    for d in sorted(devs, key=lambda d: [int(x) for x in re.findall(r"\d+", d["model"] + "_" + d["kv"])]):
+    for d in sorted(devs, key=lambda d: ([int(x) for x in re.findall(r"\d+", d["model"] + "_" + d["kv"])], d["model"])):
         if d["model"] not in seen:
             seen.add(d["model"]); kernels.append(d)
-    have = {(d["model"], d["tag"]): d for d in devs}
-    n = len(devs)
     built = [by[k["model"]] for k in kernels if k["model"] in by]
-    UNAME = "%s/blob/%s/docs/uname.md" % (BASE, DOC_REF)
+    UNAME = {"en": "%s/blob/%s/docs/play-integrity.md" % (BASE, DOC_REF), "zh": "%s/blob/%s/docs/play-integrity_zh.md" % (BASE, DOC_REF)}
     readme_zh = "%s/blob/%s/README_zh.md" % (BASE, DOC_REF) if os.path.exists("README_zh.md") else BASE + "#readme"
 
     def head(lang, readme):
         t = TC[lang]
         what = contents(lang, built)
-        how = steps(lang, BACKUP[lang], t["flash"] % KF, t["apk"], t["boot"], (t["banner"] % UNAME if "%s" in t["banner"] else t["banner"]) if susfs else "")
-        return [t["intro"] % (n, t["in"] + what if what else "", nomount_line(lang, built)), "",
+        how = steps(lang, BACKUP[lang], t["flash"] % KF, t["apk"], t["boot"], BANNER[lang] % UNAME[lang] if susfs else "")
+        return [t["intro"] % (t["in"] + what if what else "", "%s/blob/%s/%s" % (BASE, DOC_REF, t["features"]), nomount_line(lang, built)), "",
                 t["dl"], "|---|---|", "| %s | %s |" % (t["dl_l"], how + t["more"] % readme), ""]
 
     out = ["# " + E("RELEASE_TITLE"), "", ZH_TOP, ""] + head("en", BASE + "#readme")
     out += ["> [!IMPORTANT]", "> " + REPORT["en"], ">", "> " + TC["en"]["own"], ""]
 
-    rows, feats = [], {k["model"]: features(by.get(k["model"]) or {}, susfs) for k in kernels}
-    # Listed once above the table; the column keeps what differs. GitHub's releases page
-    # cuts the notes at 10000 characters.
-    shared = [i for key, i in ICONS if all(f[key] for f in feats.values())]
-    some = [i for key, i in ICONS if i not in shared and any(f[key] for f in feats.values())]
-    for k in kernels:
-        c = by.get(k["model"]) or {}
-        icons = [i.split(" ", 1)[0] for key, i in ICONS if i in some and feats[k["model"]][key]]
-        covers = c.get("covers") or ""
-        cells = ["[%s](%s/%s.zip)" % (have[(k["model"], g["tag"])]["ver"], DL, have[(k["model"], g["tag"])]["zip"])
-                 if (k["model"], g["tag"]) in have else "–" for g in mgrs]
-        rows.append("| %s%s | `%s`%s | %s | %s |" % (k["model"], "<br><sub>%s</sub>" % phones(covers) if covers else "", uname_of(k), chip(k),
-                                                  " | ".join(cells), " ".join(icons) or "–"))
-    out += ["## 📦 Downloads (%d)" % n, ""] + ([OP16["en"][3], ""] if bare else []) + ["**Every kernel:** " + " · ".join(shared), ""] + (["**Some:** " + " · ".join(some), ""] if some else []) + [
-            "| Model | Your `uname -r` | " + " | ".join(SHORT.get(g["tag"], g["tag"]) for g in mgrs) + " | Also |",
-            "|---|---|" + "---|" * len(mgrs) + "---|"] + rows + [""]
-    # Five managers leave no room for it before the cut.
-    files, late = ["## 🧰 Other files", "", "<!--OTHER_FILES-->", ""], len(mgrs) > 4
-    out += [TC["en"]["mgrs"], ""] + mgr_rows("en", mgrs) + [""] + ([] if late else files)
+    # GitHub's releases page cuts the notes at 10000 characters: the downloads come before that.
+    out += ["## 📦 Downloads", ""] + mgr_rows(kernels, bare, by, devs, mgrs) + [""] + op16("en", bare, by)
+    if any(len(m["apks"]) > 1 for m in mgrs):
+        out += [TC["en"]["spoof"], ""]
+    out += ["## 📱 Which kernel?", ""] + kernel_rows(kernels, bare, by) + ["", "## 🧰 Other files", "", "<!--OTHER_FILES-->", ""]
     cl = E("RN_CHANGELOG")
     if cl and os.path.exists(cl) and os.path.getsize(cl):
         out += ["## 📝 What changed", "", open(cl, encoding="utf-8").read().strip(), ""]
     out += ["<details>", "<summary><b>简体中文</b></summary>", ""] + head("zh", readme_zh) + [REPORT["zh"], "", TC["zh"]["own"], "", TC["zh"]["see"], ""]
-    out += op16("zh", bare, by) + [STAR["zh"], "", "</details>", ""] + op16("en", bare, by)
-    # Last, so a cut on the releases page only hits this table.
-    out += (files if late else []) + ["## 🔧 Build", ""] + combined_build_rows("en", mgrs) + ["", STAR["en"]]
+    out += op16("zh", bare, by) + [STAR["zh"], "", "</details>", ""]
+    out += ["## 🔧 Build", ""] + combined_build_rows("en", mgrs) + ["", STAR["en"]]
     return "\n".join(out) + "\n"
 
 
