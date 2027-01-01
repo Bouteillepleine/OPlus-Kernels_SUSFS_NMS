@@ -87,8 +87,6 @@ KPM 是用于修改运行中内核的小型模块。启用此选项后，内核�
 - 只添加你信任的 KPM：它们拥有全部权限，有问题的 KPM 可能导致手机无法启动。
 - Root 检测工具可能会发现它。
 
-目前仅在一加 15 上启动过，其他内核仅在模拟器中测试。
-
 来源：[KPatch-Next-EXP](https://github.com/741afb7/KPatch-Next-EXP) 及[其模块](https://github.com/741afb7/KPatch-Next-Module-EXP)
 
 ## 安全

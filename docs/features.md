@@ -87,8 +87,6 @@ KPMs are small modules that change the running kernel. With this option the kern
 - Only add KPMs you trust: they can do anything, and a bad one can stop the phone from starting.
 - Root detectors may notice it.
 
-Started on a OnePlus 15 so far, the other kernels only in an emulator.
-
 Source: [KPatch-Next-EXP](https://github.com/741afb7/KPatch-Next-EXP) and [its module](https://github.com/741afb7/KPatch-Next-Module-EXP)
 
 ## Security
