@@ -1,0 +1,11 @@
+--- a/scripts/kallsyms.c
++++ b/scripts/kallsyms.c
+@@ -595,6 +595,8 @@
+ 	output_label("kallsyms_markers");
+ 	for (i = 0; i < ((table_cnt + 255) >> 8); i++)
+ 		printf("\t.long\t%u\n", markers[i]);
++	/* Without it kptools can read kallsyms_seqs_of_names as more markers. */
++	printf("\t.long\t0\n");
+ 	printf("\n");
+ 
+ 	free(markers);

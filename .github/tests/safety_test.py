@@ -60,6 +60,7 @@ STEPS = {
     "Collect Build Stats / Validate Image": (None, "for f in switch2_probe switch2_usb_probe; do"),
     "Keep the lock debug switch off on MediaTek": ("${{ env.OP_MODEL == 'OPlus-6.1-MTK' }}", "mtk_lock_debug_off.patch"),
     "Add the workqueue hook of newer MediaTek firmware": ("${{ env.OP_MODEL == 'OPlus-6.1-MTK' }}", "mtk_workqueue_hook.patch"),
+    "Mark the end of the symbol markers on 6.1": ("${{ env.KERNEL_VER == '6.1' }}", "kallsyms_markers_end.patch"),
     "Keep files from older builds reachable": (NOT_BARE, "f2fs_old_build_names.patch"),
     "Apply Unicode Fix Patch": ("${{ env.OP_UNICODE == 'true' && env.OP_BARE != 'true' }}", "unicode_names_$p.patch"),
     "Pin KABI type strings": ("${{ env.OP_KABI_PIN != '' }}", ""),
