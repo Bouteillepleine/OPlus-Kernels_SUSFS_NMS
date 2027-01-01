@@ -19,6 +19,8 @@ MGRS = [("ksun", "KSUN", "KernelSU Next", 33767), ("ksu", "KSU", "KernelSU", 327
 CONFIGS = [json.load(open(f, encoding="utf-8")) for f in sorted(glob.glob(REPO + "/configs/*.json"))]
 for c in CONFIGS:
     c["unicode"] = False
+    c["controllers"] = c["model"] == "OPlus-5.10"
+MODULES = {"Re-Kernel": "ReKernel", "AmneziaWG": "AmneziaWG", "USB internet": "UsbTether"}
 STOCK_BOOT = "OP16_PYB110_17.0.2.301_CN01_stock_boot.img"
 fails = []
 
@@ -53,6 +55,9 @@ def workspace(mgrs, apks):
                 open(f"{w}/downloaded-artifacts/boot_{c['model']}_{tag}_{ver}.img", "w").close()
     open(f"{w}/downloaded-artifacts/{STOCK_BOOT}", "w").close()
     open(f"{w}/downloaded-artifacts/UsbAdbGate_v1.zip", "w").close()
+    for c in [c for c in CONFIGS if not c.get("bare")]:
+        for m in MODULES.values():
+            open(f"{w}/downloaded-artifacts/{m}_{c['model']}_{c['android_version']}-{c['kernel_version']}.zip", "w").close()
     for a in apks:
         open(f"{w}/managers/{a}", "w").close()
     for f in ("00_CHECKSUMS.txt", "00_BUILD_RECORDS.zip"):
@@ -81,19 +86,19 @@ OP16_UNAME = "`6.18.21-android17-5-g5489049a8442-ab16881216-4k`"
 
 
 def every_device(text, label):
-    rows = {re.match(r"\| (?:\*\*|\[)(OPlus-[\w.-]+)", line)[1]: line for line in text.splitlines() if re.match(r"\| (?:\*\*|\[)OPlus-", line)}
+    rows = {m[1]: m for m in re.finditer(r"^<tr><td><h3>(?:<a href=\"[^\"]+\">)?(OPlus-[\w.-]+)(?:</a>)? · <code>(.+?)</code>.*?</h3>(.+?)</td></tr>$", text, re.M)}
     missing = []
     for c in [c for c in CONFIGS if not c.get("bare")]:
-        row = rows.get(c["model"], "")
-        cell = re.search(r"<sub>(.*?)</sub>", row) or re.search(r"\| ([^|]*) \|$", row)
         listed = set()
-        for part in (cell[1].split("<br>") if cell else []):
+        for part in (rows[c["model"]][3].removesuffix("<br>").split("<br>") if c["model"] in rows else []):
             brand, rest = part.split(" ", 1)
             listed |= {f"{brand} {n}" for n in re.split(r", (?![^(]*\))", rest)}
         missing += [n for n in re.split(r", (?![^(]*\))", c["covers"]) if n not in listed]
     check(not missing, f"{label}: every covered phone is named" + (f", missing {missing}" if missing else ""))
-    row = rows.get("OPlus-6.18", "")
-    check("OnePlus 16" in row and "not confirmed yet" in row and OP16_UNAME in row, f"{label}: the OnePlus 16 is in the table, as not confirmed")
+    row = rows.get("OPlus-6.18", [""] * 4)
+    check("OnePlus 16" in row[3] and "not confirmed yet" in row[3] and row[2] == OP16_UNAME.strip("`"), f"{label}: the OnePlus 16 is there, as not confirmed")
+    at = [text.find(h) for h in ("## 📝 What changed", "## 📦 Downloads", "## 🧰 Other files", "<summary><b>简体中文")]
+    check(at[1:] == sorted(at[1:]) and at[0] < at[1], f"{label}: what changed, downloads, other files, in this order")
     check("nobody has confirmed yet that these kernels start on a phone" in text and "PYB110 on 17.0.2.301 or 302" in text and "never go back to 301" in text
           and "Start with the root only ZIP" in text and "/docs/oneplus16.md)" in text and f"/{STOCK_BOOT})" in text, f"{label}: and has its warning, guide and stock boot.img")
     check("一加 16：尚无人确认" in text and "/docs/oneplus16_zh.md)" in text, f"{label}: in Chinese too")
@@ -119,10 +124,14 @@ def every_zip(text, mgrs, label):
 
 def links(text, w, label):
     have = {os.path.basename(f) for d in ("downloaded-artifacts", "managers", ".") for f in glob.glob(f"{w}/{d}/*")}
-    dead = {n for n in re.findall(r"/releases/download/[^/]+/([^)\s]+)\)", text) if n not in have}
+    dead = {n for n in re.findall(r"/releases/download/[^/]+/([^)\"\s]+)[)\"]", text) if n not in have}
     check(not dead, f"{label}: every link is an attached file" + (f", dead {dead}" if dead else ""))
     # Release pages have no heading anchors, and old Actions runs get deleted.
     check("[UsbAdbGate_v1.zip](" in text, f"{label}: the USB debugging module is listed")
+    want = {(c["model"][6:], c["model"]) for c in CONFIGS if not c.get("bare")}
+    for what, m in MODULES.items():
+        row = next((line for line in text.splitlines() if line.startswith(f"- **{what}:**")), "")
+        check(set(re.findall(rf"\[([^]]+)\]\([^)]+/{m}_([^_)]+)_[^)]*\.zip\)", row)) == want, f"{label}: {what} has a link for each kernel")
     check("](#" not in text and "/actions/runs/" not in text, f"{label}: no jump or run links")
     check(text.count(f"/commit/{'c' * 40})") == (1 if label == "combined" else 2), f"{label}: links the built commit")
 
@@ -134,6 +143,7 @@ t = notes(w, {"RN_COMBINED": json.dumps([{"name": n, "tag": g, "ref": "main", "s
               "RN_ROOT_NAME": "x"})
 every_device(t, "combined")
 every_zip(t, MGRS, "combined")
+check("🎮 Controllers (5.10)" in t and "🎮 游戏手柄（5.10）" in t and t.count("💻 Droidspaces") == 2 and "VPNHide" not in t, "combined: what is built in is named, and only that")
 links(t, w, "combined")
 check("build 40980, older than the kernel's 40990" in t and "build 35341, older than the kernel's 35348" in t, "combined: an older app carries a notice")
 check("build 33767" not in t and "build 32767" not in t, "combined: a matching app carries none")
@@ -151,11 +161,21 @@ t = notes(w, {"RN_COMBINED": json.dumps([{"name": n, "tag": g, "ref": "main", "s
               "RN_CVE_PER": "5.10: 12 · 5.15: 16 · 6.1: 20 · 6.6: 21 · 6.12: 19", "RN_ADIOS_VER": "3.2.1", "NOMOUNT_VERSION": "1.36.14",
               "RN_ENABLE_AFDO": "true", "RN_ENABLE_MLGO": "true", "MOD_VER": "v1.3.222", "MOD_ASSET": "00_NoMount-Module-v1.3.222.zip",
               "RN_CHANGELOG": w + "/changelog.md", "MOD_MIRRORED": "true", "SUSFS_MOD_ASSET": "ksu_module_susfs_2.4.0.zip", "SUSFS_MOD_MIRRORED": "true"})
-check("12 to 21 critical CVE fixes" in t and "BBRv3" in t and "/docs/play-integrity.md)" in t and "/docs/play-integrity_zh.md)" in t, "combined: the intro says what is in the kernels")
+check("12 to 21 critical CVE fixes" in t and "BBRv3" in t and "/docs/play-integrity.md)" in t and "/docs/play-integrity_zh.md)" in t and "/docs/features_zh.md)" in t, "combined: the intro says what is in the kernels")
 check("## 📝 What changed\n\n- one" in t, "combined: the changelog is in the notes")
-size = t.index("## 📱 Which kernel?")
-check(size < 9950 and t.rindex(".zip)", 0, t.index("## 🧰")) < size and t.index("**OnePlus 16: nobody") < size,
+size = t.index("## 🧰 Other files")
+check(size < 9950 and t.index("**OnePlus 16: nobody") < size,
       f"combined: every download fits the releases page ({size} of 10000 characters)")
+shutil.rmtree(w)
+
+# One manager's notes: everything but the modules with a file per kernel comes before that cut too.
+w = workspace(MGRS[:1], ["KernelSU_Next_v3.3.0-73-g637c18ba_33767-release.apk", "KernelSU_Next_v3.3.0-73-g637c18ba-spoofed_33767-release.apk"])
+open(w + "/changelog.md", "w").write("- one\n")
+t = notes(w, {"RN_ROOT_NAME": "KernelSU Next", "RN_KSU_REF": "main", "RN_KSU_RESOLVED_HASH": "a" * 40, "RN_MGR_RELEASES": "https://x", "NEW_TAG": "nm1.36.14-r1",
+              "GITHUB_REPOSITORY": "Bouteillepleine/OPlus-Kernels_SUSFS_NMS", "RN_CHANGELOG": w + "/changelog.md", "MOD_ASSET": "00_NoMount-Module-v1.3.222.zip",
+              "MOD_MIRRORED": "true", "SUSFS_MOD_ASSET": "ksu_module_susfs_2.4.0.zip", "SUSFS_MOD_MIRRORED": "true"})
+size = t.index("- **Re-Kernel:**")
+check(size < 9950 and max(t.rindex("/AK3_"), t.rindex(".apk)", 0, t.index("<summary><b>简")), t.index("UsbAdbGate_v1.zip)")) < size, f"one manager: every kernel and app fits the releases page ({size} of 10000 characters)")
 shutil.rmtree(w)
 
 # What changed: this build against the last release, with gh faked and both states in a git repo.
