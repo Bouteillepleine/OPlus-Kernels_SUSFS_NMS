@@ -26,10 +26,10 @@ def split_names(text: str) -> list[str]:
 
 
 def readme_devices(path: Path) -> dict[str, list[str]]:
-    """Kernel name -> the phones its row in the Kernels table lists, brand included."""
+    """Kernel name -> the phones the Kernels list of the README has under it, brand included."""
     out: dict[str, list[str]] = {}
     for line in path.read_text(encoding="utf-8").splitlines():
-        m = re.match(r"\| `(OPlus-[^`]+)` \| .* \| (.+) \|$", line)
+        m = re.match(r"\*\*`(OPlus-[^`]+)`\*\* · .*?<br>(.+)$", line)
         if m:
             brands = (part.split(" ", 1) for part in m[2].split("<br>"))
             out[m[1]] = [f"{brand} {n}" for brand, names in brands for n in split_names(names)]
@@ -87,7 +87,7 @@ def check_configs(root: Path, errors: list[str]) -> dict[str, str]:
 
         # The release notes take the phones from covers, the README lists them by hand.
         if split_names(data.get("covers") or "") != readme.get(kernel):
-            errors.append(f"{rel}: covers and the README's Kernels table list different phones")
+            errors.append(f"{rel}: covers and the README's Kernels list have different phones")
 
         # Name and build date must come from the same stock kernel.
         stock = f'-{data.get("android_version")}-{data.get("uname")}</code> | <code>#1 SMP PREEMPT {" ".join(str(data.get("ktimestamp")).split())}</code>'
