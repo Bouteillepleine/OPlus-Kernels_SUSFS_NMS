@@ -1,7 +1,7 @@
 <div align="center">
 
-# OnePlus / OPPO / Realme / POCO Kernels
-## KSU / KSU_Next / BakaSU / SukiSU / FinaSU / SUSFS 2.4
+# 欧加真通用内核：一加 / OPPO / 真我 / POCO
+## KernelSU / KernelSU Next / SukiSU / BakaSU / FinaSU + SUSFS 2.4
 
 [English](README.md) | **简体中文**
 
@@ -14,10 +14,10 @@
 
 </div>
 
-七个内核覆盖下列一加、OPPO 与 Realme 手机与平板，每个 KMI 代一个，6.1 分高通与联发科两个，与按机型构建的仓库使用相同组件：SUSFS、BORE、ADIOS、BBRv3 与 NoMount，root 可选 KernelSU、KernelSU Next、SukiSU Nova、BakaSU 或 FinaSU。
+七个内核覆盖下列一加、OPPO 与真我手机和平板（ColorOS、OxygenOS、realme UI），每个 KMI 代一个，6.1 分高通与联发科两个。集成 SUSFS、BORE、ADIOS、BBRv3 与 NoMount，root 可选 KernelSU、KernelSU Next、SukiSU Nova、BakaSU 或 FinaSU。
 
 > [!WARNING]
-> 测试构建。自定义内核可能导致硬件密钥认证失效，解锁 Bootloader 会**清除全部数据**。刷入前请先备份原厂 `boot.img`。
+> 测试构建，OPPO 与真我机型尚无实机测试。自定义内核可能导致硬件密钥认证失效，解锁 Bootloader 会**清除全部数据**。刷入前请先备份原厂 `boot.img`。
 >
 > **刷过了吗？[点此反馈](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new?template=test.yml)**，无论正常还是无限重启。请写明机型、完整系统版本号、root 管理器和 ZIP 文件名。
 
@@ -31,16 +31,18 @@
 
 ## 内核
 
-| 内核 | 你的 `uname -r` | 机型 |
+先确认机型，再用 `uname -r` 核对内核版本，两项都对应才能刷入。括号内为国行型号。
+
+| 内核 | 你的 `uname -r` | 机型（国行型号） |
 |---|---|---|
-| `OPlus-5.10` | `5.10.*-android12-*` | OnePlus 10 Pro, 10T, 11R, 10R, Ace, Ace Pro, Ace Racing, Ace 2, Ace 2V, Nord 3, Pad (2023), Pad Go<br>OPPO Find X5 Pro, Find X5 Pro (Dimensity), Find N2, Find N2 Flip, Reno 8 Pro+, Reno 9 Pro, Reno 9 Pro+, Reno 10 Pro (PHV110), Reno 10 Pro+, Reno 11 Pro (PJJ110), Pad 2 |
-| `OPlus-5.15` | `5.15.*-android13-*` | OnePlus 11, 12R, Ace 2 Pro, Ace 3, Open, Nord CE4<br>OPPO Find N3, Find X6 Pro, K12, K12 Plus, PLL110 |
-| `OPlus-6.1` | `6.1.*-android14-*`（高通） | OnePlus 12, 13R, Ace 3 Pro, Ace 3V, Ace 5, Nord 4, Nord 5, Nord CE6, Pad Pro, Pad 2, Turbo 6V<br>OPPO Find X7 Ultra, K12s, K13 5G, Pad 3 Pro<br>Realme GT5 Pro, GT6 |
-| `OPlus-6.1-MTK` | `6.1.*-android14-*`（联发科） | OnePlus Ace 5 Racing, Nord CE5, Turbo 6X (unverified), Pad (MT6897), Pad Go 2<br>OPPO Reno 16 F, K15<br>Realme 16 Pro, GT7 (RMX5061) |
-| `OPlus-6.6` | `6.6.*-android15-*` | OnePlus 13, 13S, 13T, Ace 5 Pro, Ace 5 Ultra, Ace 6, Turbo 6, Nord 6, Pad 2 (MT6991, unverified), Pad 2 Pro, Pad 3<br>OPPO Find N5, Find X8, Find X8 Pro, Find X8 Ultra, Find X8s, Find X8s+, Find X9s, Reno 14 Pro, Reno 15 5G, Reno 15 Pro, Reno 15c, Reno 16, Reno 16 Pro, K13 Turbo, K13 Turbo Pro, K15 Pro, K15 Pro+, Pad 4 Pro, Pad 5 (OPD2506)<br>Realme 16 Pro+, GT7 (China, RMX6688, unverified), GT7 Pro, GT7T |
-| `OPlus-6.12-GEN5` | `6.12.*-android16-5-*` | OnePlus 15, 15R, 15T, Ace 6T<br>OPPO Find N6, Find X9, Find X9 Pro<br>Realme GT8 Pro, Neo 8 |
-| `OPlus-6.12-GEN6` | `6.12.*-android16-6-*` | OnePlus 15, 15R, 15T, Ace 6T, Ace 6 Ultra, Pad 3 Pro, Pad 4<br>OPPO Find N6, Find X9, Find X9 Pro, Find X9 Ultra, Find X9s Pro, Pad 5 Pro, Pad Mini<br>Realme GT8 Pro, Neo 8 |
-| `OPlus-6.18` | `6.18.*-android17-*`（[招募测试者](#一加-16招募测试者)） | OnePlus 16 |
+| `OPlus-5.10` | `5.10.*-android12-*` | 一加 10 Pro（NE2210）、一加 Ace（PGKM10）、一加 Ace Pro（PGP110）、一加 Ace 竞速版（PGZ110）、一加 Ace 2（PHK110）、一加 Ace 2V（PHP110）<br>OPPO Find X5 Pro 天玑版（PFFM20）、OPPO Find N2（PGU110）、OPPO Find N2 Flip（PGT110）、OPPO Reno8 Pro+（PFZM10）、OPPO Reno9 Pro（PGX110）、OPPO Reno9 Pro+（PGW110）、OPPO Reno10 Pro（PHV110）、OPPO Reno10 Pro+（PHU110）、OPPO Reno11 Pro（PJJ110）、OPPO Pad 2（OPD2201）<br>海外版：一加 10T、一加 11R、一加 10R、一加 Nord 3、一加平板（2023）、一加 Pad Go、OPPO Find X5 Pro |
+| `OPlus-5.15` | `5.15.*-android13-*` | 一加 11（PHB110）、一加 Ace 2 Pro（PJA110）、一加 Ace 3（PJE110）<br>OPPO Find N3（PHN110）、OPPO Find X6 Pro（PGEM10）、OPPO K12（PJR110）、OPPO K12 Plus（PKS110）、OPPO PLL110<br>海外版：一加 12R、一加 Open、一加 Nord CE4 |
+| `OPlus-6.1` | `6.1.*-android14-*`（高通） | 一加 12（PJD110）、一加 Ace 3 Pro（PJX110）、一加 Ace 3V（PJF110）、一加 Ace 5（PKG110）、一加平板 Pro（OPD2404）、一加 Turbo 6V（PLY110）<br>OPPO Find X7 Ultra（PHY110）、OPPO K12s（PLD110）、OPPO Pad 3 Pro（OPD2401）<br>真我 GT5 Pro（RMX3888）、真我 GT6（RMX3800）<br>海外版：一加 13R、一加 Nord 4、一加 Nord 5、一加 Nord CE6、一加平板 2（骁龙版）、OPPO K13 5G |
+| `OPlus-6.1-MTK` | `6.1.*-android14-*`（联发科） | 一加 Ace 5 竞速版（PLF110）、一加 Turbo 6X（未验证）、一加平板（OPD2407）<br>OPPO K15（PYD110）<br>海外版：一加 Nord CE5、一加 Pad Go 2、OPPO Reno16 F、真我 16 Pro、真我 GT7（RMX5061） |
+| `OPlus-6.6` | `6.6.*-android15-*` | 一加 13（PJZ110）、一加 13T（PKX110）、一加 Ace 5 Pro（PKR110）、一加 Ace 5 至尊版（PLC110）、一加 Ace 6（PLQ110）、一加 Turbo 6（PLU110）、一加平板 2（天玑版，未验证）、一加平板 2 Pro（OPD2413）<br>OPPO Find N5（PKH110）、OPPO Find X8（PKB110）、OPPO Find X8 Pro（PKC110）、OPPO Find X8 Ultra（PKJ110）、OPPO Find X8s（PKT110）、OPPO Find X8s+（PLB110）、OPPO Reno14 Pro（PKZ110）、OPPO Reno15 Pro（PLV110）、OPPO Reno15c（PMD110）、OPPO Reno16（PMM110）、OPPO Reno16 Pro（PMK110）、OPPO K13 Turbo（PLM110）、OPPO K13 Turbo Pro（PLE110）、OPPO K15 Pro（PMH110）、OPPO K15 Pro+（PMG110）、OPPO Pad 4 Pro（OPD2409）、OPPO Pad 5（OPD2506）<br>真我 GT7（RMX6688，未验证）、真我 GT7 Pro（RMX5010）<br>海外版：一加 13S、一加 Nord 6、一加平板 3、OPPO Find X9s、OPPO Reno15 5G、真我 16 Pro+、真我 GT7T |
+| `OPlus-6.12-GEN5` | `6.12.*-android16-5-*` | 一加 15（PLK110）、一加 15T（PLZ110）、一加 Ace 6T（PLR110）<br>OPPO Find N6（PLP110）、OPPO Find X9（PLJ110）、OPPO Find X9 Pro（PLG110）<br>真我 GT8 Pro（RMX5200）、真我 Neo8（RMX8899）<br>海外版：一加 15R |
+| `OPlus-6.12-GEN6` | `6.12.*-android16-6-*` | 一加 15（PLK110）、一加 15T（PLZ110）、一加 Ace 6T（PLR110）、一加 Ace 6 至尊版（PMB110）、一加平板 3 Pro（OPD2513）<br>OPPO Find N6（PLP110）、OPPO Find X9（PLJ110）、OPPO Find X9 Pro（PLG110）、OPPO Find X9 Ultra（PMA110）、OPPO Find X9s Pro（PME110）、OPPO Pad 5 Pro（OPD2511）、OPPO Pad Mini（OPD2515）<br>真我 GT8 Pro（RMX5200）、真我 Neo8（RMX8899）<br>海外版：一加 15R、一加平板 4 |
+| `OPlus-6.18` | `6.18.*-android17-*`（[招募测试者](#一加-16招募测试者)） | 一加 16（PYB110） |
 
 > [!NOTE]
 > 同时出现在两行 6.12 中的机型：GEN5 对应 16.0.10.50x 及更早的 Android 16；GEN6 对应 Android 17，以及 16.0.10.600 起的最后几版国际版 Android 16（GT8 Pro 为 16.0.9.404 起）。
@@ -131,7 +133,7 @@
 <tr><td colspan="7" align="center"><h3>充电</h3></td></tr>
 <tr><th>功能</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
 <tr><td><a href="docs/features_zh.md#bypass-charging">旁路充电</a>（大部分机型），由充电器直接供电而不给电池充电；6.1 及更新的机型出厂已自带</td><td align="center">✅</td><td align="center">✅</td><td align="center">不需要</td><td align="center">不需要</td><td align="center">不需要</td><td align="center">不需要</td></tr>
-<tr><td><a href="docs/features_zh.md#usb-900ma">电脑 USB 口充电 900 mA</a>（原为 500 mA）；OnePlus 11、Open、Ace 2 Pro 与 OPPO Find N3、Find X6 Pro 为 1000 mA</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="docs/features_zh.md#usb-900ma">电脑 USB 口充电 900 mA</a>（原为 500 mA）；一加 11、Open、Ace 2 Pro 与 OPPO Find N3、Find X6 Pro 为 1000 mA</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
 <tr><td><a href="docs/features_zh.md#pps-55w">部分机型仅在某些地区提供满 55 W 的 USB-C PPS</a>，现所有地区均可用；6.12 机型已自带</td><td align="center">不需要</td><td align="center">不需要</td><td align="center">✅</td><td align="center">✅</td><td align="center">不需要</td><td align="center">–</td></tr>
 <tr><td colspan="7" align="center"><h3>游戏手柄</h3>默认关闭，在 <code>configs/</code> 中对应机型的文件里设置 <code>"controllers": true</code> 即可开启</td></tr>
 <tr><th>功能</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
@@ -168,7 +170,7 @@
 
 发布 Release：勾选 `make_release`。在某个管理器的工作流中勾选，发布该管理器的 Release；在 Build and Release OnePlus Kernels (all root managers) 中勾选，则发布一个包含所有已勾选管理器的 Release。
 
-OnePlus 16：在上述任一工作流的 `op_model` 中选择 `android17-6.18`，会构建原厂内核加 root，以及加 root 与 SUSFS 两个版本。目前还没有人反馈能开机。发布 Release 时至少还需包含一个其他内核。
+一加 16：在上述任一工作流的 `op_model` 中选择 `android17-6.18`，会构建原厂内核加 root，以及加 root 与 SUSFS 两个版本。目前还没有人反馈能开机。发布 Release 时至少还需包含一个其他内核。
 
 发布前预览：对已完成的构建运行 Release dry run，发布说明与文件列表会写入该次运行的摘要，不会创建标签或 Release。
 
