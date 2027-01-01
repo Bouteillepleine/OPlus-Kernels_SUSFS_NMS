@@ -33,21 +33,24 @@
 
 先确认机型，再用 `uname -r` 核对内核版本，两项都对应才能刷入。括号内为国行型号。
 
-**`OPlus-5.10`** · `5.10.*-android12-*`<br>一加 10 Pro（NE2210）、一加 Ace（PGKM10）、一加 Ace Pro（PGP110）、一加 Ace 竞速版（PGZ110）、一加 Ace 2（PHK110）、一加 Ace 2V（PHP110）<br>OPPO Find X5 Pro 天玑版（PFFM20）、OPPO Find N2（PGU110）、OPPO Find N2 Flip（PGT110）、OPPO Reno8 Pro+（PFZM10）、OPPO Reno9 Pro（PGX110）、OPPO Reno9 Pro+（PGW110）、OPPO Reno10 Pro（PHV110）、OPPO Reno10 Pro+（PHU110）、OPPO Reno11 Pro（PJJ110）、OPPO Pad 2（OPD2201）<br>海外版：一加 10T、一加 11R、一加 10R、一加 Nord 3、一加平板（2023）、一加 Pad Go、OPPO Find X5 Pro
-
-**`OPlus-5.15`** · `5.15.*-android13-*`<br>一加 11（PHB110）、一加 Ace 2 Pro（PJA110）、一加 Ace 3（PJE110）<br>OPPO Find N3（PHN110）、OPPO Find X6 Pro（PGEM10）、OPPO K12（PJR110）、OPPO K12 Plus（PKS110）、OPPO PLL110<br>海外版：一加 12R、一加 Open、一加 Nord CE4
-
-**`OPlus-6.1`** · `6.1.*-android14-*`（高通）<br>一加 12（PJD110）、一加 Ace 3 Pro（PJX110）、一加 Ace 3V（PJF110）、一加 Ace 5（PKG110）、一加平板 Pro（OPD2404）、一加 Turbo 6V（PLY110）<br>OPPO Find X7 Ultra（PHY110）、OPPO K12s（PLD110）、OPPO Pad 3 Pro（OPD2401）<br>真我 GT5 Pro（RMX3888）、真我 GT6（RMX3800）<br>海外版：一加 13R、一加 Nord 4、一加 Nord 5、一加 Nord CE6、一加平板 2（骁龙版）、OPPO K13 5G
-
-**`OPlus-6.1-MTK`** · `6.1.*-android14-*`（联发科）<br>一加 Ace 5 竞速版（PLF110）、一加 Turbo 6X（未验证）、一加平板（OPD2407）<br>OPPO K15（PYD110）<br>海外版：一加 Nord CE5、一加 Pad Go 2、OPPO Reno16 F、真我 16 Pro、真我 GT7（RMX5061）
-
-**`OPlus-6.6`** · `6.6.*-android15-*`<br>一加 13（PJZ110）、一加 13T（PKX110）、一加 Ace 5 Pro（PKR110）、一加 Ace 5 至尊版（PLC110）、一加 Ace 6（PLQ110）、一加 Turbo 6（PLU110）、一加平板 2（天玑版，未验证）、一加平板 2 Pro（OPD2413）<br>OPPO Find N5（PKH110）、OPPO Find X8（PKB110）、OPPO Find X8 Pro（PKC110）、OPPO Find X8 Ultra（PKJ110）、OPPO Find X8s（PKT110）、OPPO Find X8s+（PLB110）、OPPO Reno14 Pro（PKZ110）、OPPO Reno15 Pro（PLV110）、OPPO Reno15c（PMD110）、OPPO Reno16（PMM110）、OPPO Reno16 Pro（PMK110）、OPPO K13 Turbo（PLM110）、OPPO K13 Turbo Pro（PLE110）、OPPO K15 Pro（PMH110）、OPPO K15 Pro+（PMG110）、OPPO Pad 4 Pro（OPD2409）、OPPO Pad 5（OPD2506）<br>真我 GT7（RMX6688，未验证）、真我 GT7 Pro（RMX5010）<br>海外版：一加 13S、一加 Nord 6、一加平板 3、OPPO Find X9s、OPPO Reno15 5G、真我 16 Pro+、真我 GT7T
-
-**`OPlus-6.12-GEN5`** · `6.12.*-android16-5-*`<br>一加 15（PLK110）、一加 15T（PLZ110）、一加 Ace 6T（PLR110）<br>OPPO Find N6（PLP110）、OPPO Find X9（PLJ110）、OPPO Find X9 Pro（PLG110）<br>真我 GT8 Pro（RMX5200）、真我 Neo8（RMX8899）<br>海外版：一加 15R
-
-**`OPlus-6.12-GEN6`** · `6.12.*-android16-6-*`<br>一加 15（PLK110）、一加 15T（PLZ110）、一加 Ace 6T（PLR110）、一加 Ace 6 至尊版（PMB110）、一加平板 3 Pro（OPD2513）<br>OPPO Find N6（PLP110）、OPPO Find X9（PLJ110）、OPPO Find X9 Pro（PLG110）、OPPO Find X9 Ultra（PMA110）、OPPO Find X9s Pro（PME110）、OPPO Pad 5 Pro（OPD2511）、OPPO Pad Mini（OPD2515）<br>真我 GT8 Pro（RMX5200）、真我 Neo8（RMX8899）<br>海外版：一加 15R、一加平板 4
-
-**`OPlus-6.18`** · `6.18.*-android17-*`（[招募测试者](#一加-16招募测试者)）<br>一加 16（PYB110）
+<table>
+<tr><th align="left">OPlus-5.10 · <code>5.10.*-android12-*</code></th></tr>
+<tr><td>一加 10 Pro（NE2210）、一加 Ace（PGKM10）、一加 Ace Pro（PGP110）、一加 Ace 竞速版（PGZ110）、一加 Ace 2（PHK110）、一加 Ace 2V（PHP110）<br>OPPO Find X5 Pro 天玑版（PFFM20）、OPPO Find N2（PGU110）、OPPO Find N2 Flip（PGT110）、OPPO Reno8 Pro+（PFZM10）、OPPO Reno9 Pro（PGX110）、OPPO Reno9 Pro+（PGW110）、OPPO Reno10 Pro（PHV110）、OPPO Reno10 Pro+（PHU110）、OPPO Reno11 Pro（PJJ110）、OPPO Pad 2（OPD2201）<br>海外版：一加 10T、一加 11R、一加 10R、一加 Nord 3、一加平板（2023）、一加 Pad Go、OPPO Find X5 Pro</td></tr>
+<tr><th align="left">OPlus-5.15 · <code>5.15.*-android13-*</code></th></tr>
+<tr><td>一加 11（PHB110）、一加 Ace 2 Pro（PJA110）、一加 Ace 3（PJE110）<br>OPPO Find N3（PHN110）、OPPO Find X6 Pro（PGEM10）、OPPO K12（PJR110）、OPPO K12 Plus（PKS110）、OPPO PLL110<br>海外版：一加 12R、一加 Open、一加 Nord CE4</td></tr>
+<tr><th align="left">OPlus-6.1 · <code>6.1.*-android14-*</code>（高通）</th></tr>
+<tr><td>一加 12（PJD110）、一加 Ace 3 Pro（PJX110）、一加 Ace 3V（PJF110）、一加 Ace 5（PKG110）、一加平板 Pro（OPD2404）、一加 Turbo 6V（PLY110）<br>OPPO Find X7 Ultra（PHY110）、OPPO K12s（PLD110）、OPPO Pad 3 Pro（OPD2401）<br>真我 GT5 Pro（RMX3888）、真我 GT6（RMX3800）<br>海外版：一加 13R、一加 Nord 4、一加 Nord 5、一加 Nord CE6、一加平板 2（骁龙版）、OPPO K13 5G</td></tr>
+<tr><th align="left">OPlus-6.1-MTK · <code>6.1.*-android14-*</code>（联发科）</th></tr>
+<tr><td>一加 Ace 5 竞速版（PLF110）、一加 Turbo 6X（未验证）、一加平板（OPD2407）<br>OPPO K15（PYD110）<br>海外版：一加 Nord CE5、一加 Pad Go 2、OPPO Reno16 F、真我 16 Pro、真我 GT7（RMX5061）</td></tr>
+<tr><th align="left">OPlus-6.6 · <code>6.6.*-android15-*</code></th></tr>
+<tr><td>一加 13（PJZ110）、一加 13T（PKX110）、一加 Ace 5 Pro（PKR110）、一加 Ace 5 至尊版（PLC110）、一加 Ace 6（PLQ110）、一加 Turbo 6（PLU110）、一加平板 2（天玑版，未验证）、一加平板 2 Pro（OPD2413）<br>OPPO Find N5（PKH110）、OPPO Find X8（PKB110）、OPPO Find X8 Pro（PKC110）、OPPO Find X8 Ultra（PKJ110）、OPPO Find X8s（PKT110）、OPPO Find X8s+（PLB110）、OPPO Reno14 Pro（PKZ110）、OPPO Reno15 Pro（PLV110）、OPPO Reno15c（PMD110）、OPPO Reno16（PMM110）、OPPO Reno16 Pro（PMK110）、OPPO K13 Turbo（PLM110）、OPPO K13 Turbo Pro（PLE110）、OPPO K15 Pro（PMH110）、OPPO K15 Pro+（PMG110）、OPPO Pad 4 Pro（OPD2409）、OPPO Pad 5（OPD2506）<br>真我 GT7（RMX6688，未验证）、真我 GT7 Pro（RMX5010）<br>海外版：一加 13S、一加 Nord 6、一加平板 3、OPPO Find X9s、OPPO Reno15 5G、真我 16 Pro+、真我 GT7T</td></tr>
+<tr><th align="left">OPlus-6.12-GEN5 · <code>6.12.*-android16-5-*</code></th></tr>
+<tr><td>一加 15（PLK110）、一加 15T（PLZ110）、一加 Ace 6T（PLR110）<br>OPPO Find N6（PLP110）、OPPO Find X9（PLJ110）、OPPO Find X9 Pro（PLG110）<br>真我 GT8 Pro（RMX5200）、真我 Neo8（RMX8899）<br>海外版：一加 15R</td></tr>
+<tr><th align="left">OPlus-6.12-GEN6 · <code>6.12.*-android16-6-*</code></th></tr>
+<tr><td>一加 15（PLK110）、一加 15T（PLZ110）、一加 Ace 6T（PLR110）、一加 Ace 6 至尊版（PMB110）、一加平板 3 Pro（OPD2513）<br>OPPO Find N6（PLP110）、OPPO Find X9（PLJ110）、OPPO Find X9 Pro（PLG110）、OPPO Find X9 Ultra（PMA110）、OPPO Find X9s Pro（PME110）、OPPO Pad 5 Pro（OPD2511）、OPPO Pad Mini（OPD2515）<br>真我 GT8 Pro（RMX5200）、真我 Neo8（RMX8899）<br>海外版：一加 15R、一加平板 4</td></tr>
+<tr><th align="left">OPlus-6.18 · <code>6.18.*-android17-*</code>（<a href="#一加-16招募测试者">招募测试者</a>）</th></tr>
+<tr><td>一加 16（PYB110）</td></tr>
+</table>
 
 > [!NOTE]
 > 同时列在两个 6.12 内核下的机型：GEN5 对应 16.0.10.50x 及更早的 Android 16；GEN6 对应 Android 17，以及 16.0.10.600 起的最后几版国际版 Android 16（GT8 Pro 为 16.0.9.404 起）。
