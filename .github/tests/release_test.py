@@ -77,22 +77,44 @@ def notes(w, env):
     return text
 
 
+OP16_UNAME = "`6.18.21-android17-5-g5489049a8442-ab16881216-4k`"
+
+
 def every_device(text, label):
-    rows = {re.match(r"\| \[?(OPlus-[\w.-]+)", line)[1]: line for line in text.splitlines() if re.match(r"\| \[?OPlus-", line)}
+    rows = {re.match(r"\| (?:\*\*|\[)(OPlus-[\w.-]+)", line)[1]: line for line in text.splitlines() if re.match(r"\| (?:\*\*|\[)OPlus-", line)}
     missing = []
     for c in [c for c in CONFIGS if not c.get("bare")]:
-        cell = re.search(r"<sub>(.*?)</sub>", rows.get(c["model"], ""))
+        row = rows.get(c["model"], "")
+        cell = re.search(r"<sub>(.*?)</sub>", row) or re.search(r"\| ([^|]*) \|$", row)
         listed = set()
         for part in (cell[1].split("<br>") if cell else []):
             brand, rest = part.split(" ", 1)
             listed |= {f"{brand} {n}" for n in re.split(r", (?![^(]*\))", rest)}
         missing += [n for n in re.split(r", (?![^(]*\))", c["covers"]) if n not in listed]
     check(not missing, f"{label}: every covered phone is named" + (f", missing {missing}" if missing else ""))
-    part = re.search(r"^## 🧪 OnePlus 16.*?(?=^## )", text, re.S | re.M)
-    part = part[0] if part else ""
-    check("Nobody has confirmed" in part and "`6.18.21-android17-5-g5489049a8442-ab16881216-4k`" in part and "`AK3_OPlus-6.18_<" in part
-          and "`AK3_OPlus-6.18-SUSFS_<" in part and f"/{STOCK_BOOT})" in part, f"{label}: the OnePlus 16 has its own part, as a test build")
-    check(not [m for m in rows if "6.18" in m] and "一加 16（测试版）" in text, f"{label}: and is not listed with the others")
+    row = rows.get("OPlus-6.18", "")
+    check("OnePlus 16" in row and "not confirmed yet" in row and OP16_UNAME in row, f"{label}: the OnePlus 16 is in the table, as not confirmed")
+    check("nobody has confirmed yet that these kernels start on a phone" in text and "PYB110 on 17.0.2.301 or 302" in text and "never flash 301" in text
+          and "Start with the root only ZIP" in text and "/docs/oneplus16.md)" in text and f"/{STOCK_BOOT})" in text, f"{label}: and has its warning, guide and stock boot.img")
+    check("一加 16：尚无人确认" in text and "/docs/oneplus16_zh.md)" in text, f"{label}: in Chinese too")
+
+
+def every_zip(text, mgrs, label):
+    """Each root manager's row has its own app and the ZIP of each kernel, in the right column."""
+    lines = text.splitlines()
+    head = next(line for line in lines if line.startswith("| Root manager"))
+    cols = [h.split("<br>")[0].strip() for h in head.split("|")[3:-1]]
+    wrong = []
+    for _, tag, name, ver in mgrs:
+        row = [c.strip() for c in next(line for line in lines if line.startswith(f"| **{name}** {ver} |")).split("|")[2:-1]]
+        for col, cell in zip(cols, row[1:]):
+            want = [f"AK3_OPlus-{col}_{tag}_{ver}.zip"] + ([f"AK3_OPlus-{col}-SUSFS_{tag}_{ver}.zip"] if col == "6.18" else [])
+            if re.findall(r"/([^/)]+\.zip)\)", cell) != want:
+                wrong.append((name, col))
+        if not re.fullmatch({"KSUN": r"KernelSU_Next_.*", "KSU": r"KernelSU_v.*", "SUKISU": r"SukiSU_.*", "BAKASU": r"BakaSU_.*", "FINASU": r"FinaSU_.*"}[tag],
+                            (re.findall(r"/([^/)]+\.apk)\)", row[0]) or [""])[0]):
+            wrong.append((name, "app"))
+    check(not wrong and len(cols) == len(CONFIGS) - 1 and "6.18<br>OnePlus 16, not confirmed |" in head, f"{label}: one row per root manager with its app and all its kernels {wrong}")
 
 
 def links(text, w, label):
@@ -111,6 +133,7 @@ w = workspace(MGRS, ["KernelSU_Next_v3_33767-release.apk", "KernelSU_Next_v3-spo
 t = notes(w, {"RN_COMBINED": json.dumps([{"name": n, "tag": g, "ref": "main", "sha": "a" * 40} for _, g, n, _ in MGRS]),
               "RN_ROOT_NAME": "x"})
 every_device(t, "combined")
+every_zip(t, MGRS, "combined")
 links(t, w, "combined")
 check("build 40980, older than the kernel's 40990" in t and "build 35341, older than the kernel's 35348" in t, "combined: an older app carries a notice")
 check("build 33767" not in t and "build 32767" not in t, "combined: a matching app carries none")
@@ -118,7 +141,7 @@ check("\u2014" not in t, "combined: no em dash")
 check(t.endswith("Thank you!\n") and t.count("点个 ⭐ Star") == 1, "combined: the star line closes the notes")
 shutil.rmtree(w)
 
-# The releases page cuts notes at 10000 characters: with real name lengths, everything up to the Chinese part and the build table has to fit.
+# The releases page cuts notes at 10000 characters: with real name lengths, all downloads and the OnePlus 16 warning have to fit.
 w = workspace(MGRS, ["KernelSU_Next_v3.3.0-73-g637c18ba_33767-release.apk", "KernelSU_Next_v3.3.0-73-g637c18ba-spoofed_33767-release.apk",
                      "KernelSU_v3.3.2-10-gabcdef12_32767-release.apk", "SukiSU_40990_normal.apk", "BakaSU_35341_normal.apk", "FinaSU_v2.2.1_33463-release.apk"])
 open(w + "/changelog.md", "w").write("\n".join(["- one"] + ["- " + "x" * 90] * 6))
@@ -128,11 +151,11 @@ t = notes(w, {"RN_COMBINED": json.dumps([{"name": n, "tag": g, "ref": "main", "s
               "RN_CVE_PER": "5.10: 12 · 5.15: 16 · 6.1: 20 · 6.6: 21 · 6.12: 19", "RN_ADIOS_VER": "3.2.1", "NOMOUNT_VERSION": "1.36.14",
               "RN_ENABLE_AFDO": "true", "RN_ENABLE_MLGO": "true", "MOD_VER": "v1.3.222", "MOD_ASSET": "00_NoMount-Module-v1.3.222.zip",
               "RN_CHANGELOG": w + "/changelog.md", "MOD_MIRRORED": "true", "SUSFS_MOD_ASSET": "ksu_module_susfs_2.4.0.zip", "SUSFS_MOD_MIRRORED": "true"})
-check("12 to 21 critical CVE fixes" in t and "BBRv3" in t and "ksu_susfs set_uname" in t, "combined: the intro says what is in the kernels")
-check(f"## 📦 Downloads ({5 * 7})" in t, "combined: the count leaves the test kernels out")
+check("12 to 21 critical CVE fixes" in t and "BBRv3" in t and "/docs/play-integrity.md)" in t and "/docs/play-integrity_zh.md)" in t, "combined: the intro says what is in the kernels")
 check("## 📝 What changed\n\n- one" in t, "combined: the changelog is in the notes")
-size = t.index("<summary><b>简体中文")
-check(size < 9950, f"combined: the English part fits the releases page ({size} of 10000 characters)")
+size = t.index("## 📱 Which kernel?")
+check(size < 9950 and t.rindex(".zip)", 0, t.index("## 🧰")) < size and t.index("**OnePlus 16: nobody") < size,
+      f"combined: every download fits the releases page ({size} of 10000 characters)")
 shutil.rmtree(w)
 
 # What changed: this build against the last release, with gh faked and both states in a git repo.
@@ -273,18 +296,19 @@ check(claim(taken=["nm1-all-r1"]) == (0, ["nm1-all-r2", "b" * 40], "NEW_TAG=nm1-
 w = workspace(MGRS[3:], [])
 one = {"RN_ROOT_NAME": "BakaSU", "RN_KSU_REF": "main", "RN_KSU_RESOLVED_HASH": "a" * 40, "RN_MGR_RELEASES": "https://x"}
 t = notes(w, dict(one, SUSFS_VER="", RN_ENABLE_BORE="false", RN_ENABLE_ADIOS="false"))
-check(not re.search("BORE|ADIOS|set_uname", t), "notes: features that are off are left out")
+check(not re.search("BORE|ADIOS|play-integrity", t), "notes: features that are off are left out")
 t = notes(w, dict(one, SUSFS_VER="", RN_SUSFS_PER="5.10: v2.4.1 · 6.6: v2.4.0"))
 check("| SUSFS | 5.10: v2.4.1 · 6.6: v2.4.0 |" in t, "notes: SUSFS versions that differ are listed")
 shutil.rmtree(w)
 
 # Only one of the two OnePlus 16 kernels picked.
-for gone, want, wrong in (("OPlus-6.18", "`AK3_OPlus-6.18-SUSFS_<manager>_….zip` | Root and SUSFS (without SUS_MAP and OPEN_REDIRECT), for Kernel Flasher", "AK3_OPlus-6.18_"),
-                          ("OPlus-6.18-SUSFS", "`AK3_OPlus-6.18_<manager>_….zip` | Root only, for Kernel Flasher. **Start", "Root and SUSFS (")):
+for gone, want, wrong in (("OPlus-6.18", "the stock kernel with root and SUSFS. Once", "Root only"), ("OPlus-6.18-SUSFS", "the stock kernel with root. Once", "OPlus-6.18-SUSFS")):
     w = workspace(MGRS[3:4], [])
     os.remove(f"{w}/downloaded-artifacts/AK3_{gone}_BAKASU_35348.zip")
     t = notes(w, one)
-    check(want in t and wrong not in t and ("仅 root 的" in t) == (gone != "OPlus-6.18"), f"notes: without {gone} the other one has the right label")
+    check(want in t and wrong not in t and "Start with the root only" not in t and "请先刷仅 root" not in t, f"notes: without {gone} the other one has the right label")
+    t = notes(w, {"RN_COMBINED": json.dumps([{"name": "BakaSU", "tag": "BAKASU", "ref": "main", "sha": "a" * 40}]), "RN_ROOT_NAME": "x"})
+    check(want in t and ("[root only](" in t) == (gone != "OPlus-6.18") and ("[SUSFS](" in t) == (gone == "OPlus-6.18"), f"combined: without {gone} too")
     shutil.rmtree(w)
 
 # A kernel missing from the run stops the release, and so does a release with only test kernels.

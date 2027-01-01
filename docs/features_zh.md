@@ -1,6 +1,75 @@
 # 各项功能说明
 
-[功能表](../README_zh.md#功能)中没有自己项目页面的功能，这里作简短说明。 [English](features.md)
+先列出各内核的功能，再简短说明没有自己项目页面的功能。 [English](features.md)
+
+✅ 所有构建 · ⚙️ 可选 · – 不可用
+
+<table>
+<tr><td colspan="7" align="center"><h3>Root 与隐藏</h3></td></tr>
+<tr><th>功能</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td>Root：<a href="https://github.com/tiann/KernelSU">KernelSU</a>、<a href="https://github.com/KernelSU-Next/KernelSU-Next">KernelSU Next</a>、<a href="https://github.com/SukiSU-Nova/SukiSU-Nova">SukiSU Nova</a>、<a href="https://github.com/Baka-SU/BakaSU">BakaSU</a> 或 <a href="https://github.com/LyraVoid/FinaSU">FinaSU</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="https://gitlab.com/simonpunk/susfs4ksu">SUSFS v2.4.0</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">⚙️</td></tr>
+<tr><td><a href="https://github.com/Bouteillepleine/NoMount-Suite">NoMount Suite</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="https://github.com/soranerai/vpnhide_next">VPNHide</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td colspan="7" align="center"><h3>安全</h3></td></tr>
+<tr><th>功能</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td><a href="https://github.com/Bouteillepleine/kernel_patches">高危 CVE 修复</a></td><td align="center">26</td><td align="center">33</td><td align="center">43</td><td align="center">44</td><td align="center">44</td><td align="center">–</td></tr>
+<tr><td><a href="https://github.com/vc-teahouse/Baseband-guard">BBG LSM</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#protections">谷歌内核防护</a>（CFI、影子调用栈、边界检查）</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="#usb-debugging">拔线或接充电器时关闭 USB 调试</a>，接回电脑后若原先开启则自动恢复；可选模块，不影响无线调试</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td></tr>
+<tr><td colspan="7" align="center"><h3>性能</h3></td></tr>
+<tr><th>功能</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td><a href="https://github.com/firelzrd/bore-scheduler">BORE CPU 调度器</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="https://github.com/firelzrd/adios">ADIOS I/O 调度器</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#speed-profile">一加官方性能配置（PGO）</a></td><td align="center">–</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td><td align="center">–</td><td align="center">–</td></tr>
+<tr><td><a href="https://github.com/google/autofdo">AutoFDO</a></td><td align="center">–</td><td align="center">–</td><td align="center">–</td><td align="center">–</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="https://github.com/google/ml-compiler-opt">MLGO 寄存器分配</a></td><td align="center">–</td><td align="center">–</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#oryon">Oryon CPU 调优</a>（<code>-mcpu=oryon-1</code>）</td><td align="center">–</td><td align="center">–</td><td align="center">–</td><td align="center">–</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#memory-cleanup">更快的内存清理</a>，例如关闭应用时</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="#f2fs">安装和解压时存储卡顿更少（f2fs）</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="#dm-verity">与原厂一样优先校验系统文件（dm-verity）</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td><td align="center">–</td><td align="center">–</td></tr>
+<tr><td><a href="#rcu">内核内部等待更短（RCU）</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="#recent-files">不再过早丢弃最近使用文件的记录</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#erofs">内存快满时应用启动更快（erofs）</a></td><td align="center">–</td><td align="center">–</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#optimization-level">-O2 编译</a>（默认）</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="#optimization-level">-O3 编译</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td colspan="7" align="center"><h3>电池与发热</h3></td></tr>
+<tr><th>功能</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td><a href="#sleep">休眠和唤醒时不再叫醒所有等待中的应用</a></td><td align="center">–</td><td align="center">–</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#alarms">临近闹钟时更快休眠</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#kfence">内存检查（KFENCE）不再打扰空闲的 CPU 核心</a></td><td align="center">不需要</td><td align="center">不需要</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">不需要</td></tr>
+<tr><td><a href="#throttling">过热时降频不会超过必要的时间</a></td><td align="center">不需要</td><td align="center">不需要</td><td align="center">不需要</td><td align="center">不需要</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td colspan="7" align="center"><h3>网络</h3></td></tr>
+<tr><th>功能</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td><a href="https://github.com/google/bbr">BBRv3 (TCP)</a>，需手动选用</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="https://www.wireguard.com/">WireGuard</a>，手机休眠时保持连接</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="https://github.com/amnezia-vpn/amneziawg-linux-kernel-module">AmneziaWG VPN</a>，供其应用使用的可选模块；尚未在真机上测试</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#ip-sets">IP sets、IPv6 NAT、TTL target</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="https://github.com/bol-van/zapret">zapret</a> 所需的 <code>connbytes</code> 匹配</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="#usb-internet">通过 USB 使用其他安卓手机或 4G 网卡的网络（RNDIS）</a>，可选模块</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td colspan="7" align="center"><h3>充电</h3></td></tr>
+<tr><th>功能</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td><a href="#bypass-charging">旁路充电</a>（大部分机型），由充电器直接供电而不给电池充电；6.1 及更新的机型出厂已自带</td><td align="center">✅</td><td align="center">✅</td><td align="center">不需要</td><td align="center">不需要</td><td align="center">不需要</td><td align="center">不需要</td></tr>
+<tr><td><a href="#usb-900ma">电脑 USB 口充电 900 mA</a>（原为 500 mA）；一加 11、Open、Ace 2 Pro 与 OPPO Find N3、Find X6 Pro 为 1000 mA</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#pps-55w">部分机型仅在某些地区提供满 55 W 的 USB-C PPS</a>，现所有地区均可用；6.12 机型已自带</td><td align="center">不需要</td><td align="center">不需要</td><td align="center">✅</td><td align="center">✅</td><td align="center">不需要</td><td align="center">–</td></tr>
+<tr><td colspan="7" align="center"><h3>游戏手柄</h3>默认关闭，在 <code>configs/</code> 中对应机型的文件里设置 <code>"controllers": true</code> 即可开启</td></tr>
+<tr><th>功能</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td><a href="#xbox">Xbox 手柄震动</a></td><td align="center">✅</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#logitech">罗技方向盘</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#switch">Switch Pro 与 Joy-Con 震动</a></td><td align="center">–</td><td align="center">–</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#stadia">Google Stadia 手柄震动</a></td><td align="center">–</td><td align="center">–</td><td align="center">–</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#switch-2">任天堂 Switch 2 手柄</a>，仅支持 USB 有线</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td colspan="7" align="center"><h3>应用与容器</h3></td></tr>
+<tr><th>功能</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td><a href="https://github.com/ravindu644/Droidspaces-OSS/releases">Droidspaces</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="https://docs.kernel.org/userspace-api/ntsync.html">NTSync</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#big-iso">用超过 2.36 GB 的 ISO 文件启动电脑</a>，以 DVD 形式呈现；默认关闭，在 <code>configs/</code> 中对应机型的文件里设置 <code>"big_iso": true</code> 即可开启</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="https://github.com/Sakion-Team/Re-Kernel">Re-Kernel 模块</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td colspan="7" align="center"><h3>兼容性</h3></td></tr>
+<tr><th>功能</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td><a href="#kmi-check">KMI 检查</a>（对比源码树 ABI 与原厂驱动）</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="#magisk-warning">安装程序检测到 Magisk 时会警告</a>；此时取消不会刷入任何内容，并报告为安装失败</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+</table>
 
 ## 安全
 

@@ -1,6 +1,75 @@
 # What each feature does
 
-Short explanations for the features in the [feature table](../README.md#features) that have no project page of their own. [中文](features_zh.md)
+Which kernel has what, then a short explanation of the features that have no project page of their own. [中文](features_zh.md)
+
+✅ every build · ⚙️ opt-in · – not available
+
+<table>
+<tr><td colspan="7" align="center"><h3>Root and hiding</h3></td></tr>
+<tr><th>Feature</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td>Root: <a href="https://github.com/tiann/KernelSU">KernelSU</a>, <a href="https://github.com/KernelSU-Next/KernelSU-Next">KernelSU Next</a>, <a href="https://github.com/SukiSU-Nova/SukiSU-Nova">SukiSU Nova</a>, <a href="https://github.com/Baka-SU/BakaSU">BakaSU</a> or <a href="https://github.com/LyraVoid/FinaSU">FinaSU</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="https://gitlab.com/simonpunk/susfs4ksu">SUSFS v2.4.0</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">⚙️</td></tr>
+<tr><td><a href="https://github.com/Bouteillepleine/NoMount-Suite">NoMount Suite</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="https://github.com/soranerai/vpnhide_next">VPNHide</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td colspan="7" align="center"><h3>Security</h3></td></tr>
+<tr><th>Feature</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td><a href="https://github.com/Bouteillepleine/kernel_patches">Critical CVE fixes</a></td><td align="center">26</td><td align="center">33</td><td align="center">43</td><td align="center">44</td><td align="center">44</td><td align="center">–</td></tr>
+<tr><td><a href="https://github.com/vc-teahouse/Baseband-guard">BBG LSM</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#protections">Google's kernel protections</a> (CFI, shadow call stack, bounds checks)</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="#usb-debugging">USB debugging off when unplugged or on a charger</a>, back on a PC if you had it on; optional module, wireless debugging is not touched</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td></tr>
+<tr><td colspan="7" align="center"><h3>Performance</h3></td></tr>
+<tr><th>Feature</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td><a href="https://github.com/firelzrd/bore-scheduler">BORE CPU scheduler</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="https://github.com/firelzrd/adios">ADIOS I/O scheduler</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#speed-profile">OnePlus speed profile (PGO)</a></td><td align="center">–</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td><td align="center">–</td><td align="center">–</td></tr>
+<tr><td><a href="https://github.com/google/autofdo">AutoFDO</a></td><td align="center">–</td><td align="center">–</td><td align="center">–</td><td align="center">–</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="https://github.com/google/ml-compiler-opt">MLGO register allocation</a></td><td align="center">–</td><td align="center">–</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#oryon">Oryon CPU tuning</a> (<code>-mcpu=oryon-1</code>)</td><td align="center">–</td><td align="center">–</td><td align="center">–</td><td align="center">–</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#memory-cleanup">Quicker memory cleanup</a>, for example when apps close</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="#f2fs">Fewer storage stalls</a> while installing and unpacking (f2fs)</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="#dm-verity">System files are checked with priority</a>, like on stock (dm-verity)</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td><td align="center">–</td><td align="center">–</td></tr>
+<tr><td><a href="#rcu">Shorter waits inside the kernel (RCU)</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="#recent-files">Keeps its notes on recently used files</a> instead of dropping them too early</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#erofs">Quicker app start when memory is nearly full (erofs)</a></td><td align="center">–</td><td align="center">–</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#optimization-level">-O2 build</a>, the default</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="#optimization-level">-O3 build</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td colspan="7" align="center"><h3>Battery and heat</h3></td></tr>
+<tr><th>Feature</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td><a href="#sleep">Falls asleep and wakes up without waking every waiting app</a></td><td align="center">–</td><td align="center">–</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#alarms">Falls asleep sooner around alarms</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#kfence">Idle CPU cores are left alone by a memory check (KFENCE)</a></td><td align="center">not needed</td><td align="center">not needed</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">not needed</td></tr>
+<tr><td><a href="#throttling">Throttles no longer than needed when hot</a></td><td align="center">not needed</td><td align="center">not needed</td><td align="center">not needed</td><td align="center">not needed</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td colspan="7" align="center"><h3>Network</h3></td></tr>
+<tr><th>Feature</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td><a href="https://github.com/google/bbr">BBRv3 (TCP)</a>, off until you select it</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="https://www.wireguard.com/">WireGuard</a>, keeps its connection while the phone sleeps</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="https://github.com/amnezia-vpn/amneziawg-linux-kernel-module">AmneziaWG VPN</a>, optional module for its app; not tested on a real phone yet</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#ip-sets">IP sets, IPv6 NAT, TTL target</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><code>connbytes</code> match for <a href="https://github.com/bol-van/zapret">zapret</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="#usb-internet">Internet from another Android phone or 4G stick over USB (RNDIS)</a>, optional module</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td colspan="7" align="center"><h3>Charging</h3></td></tr>
+<tr><th>Feature</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td><a href="#bypass-charging">Bypass charging</a> on most phones, runs from the charger without charging the battery; 6.1 and newer phones have it from the factory</td><td align="center">✅</td><td align="center">✅</td><td align="center">not needed</td><td align="center">not needed</td><td align="center">not needed</td><td align="center">not needed</td></tr>
+<tr><td><a href="#usb-900ma">900 mA from a computer USB port</a> instead of 500 mA; 1000 mA on OnePlus 11, Open, Ace 2 Pro, OPPO Find N3 and Find X6 Pro</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#pps-55w">Full 55 W USB-C PPS power in every region</a>, on phones that only allow it in some; 6.12 phones already have it</td><td align="center">not needed</td><td align="center">not needed</td><td align="center">✅</td><td align="center">✅</td><td align="center">not needed</td><td align="center">–</td></tr>
+<tr><td colspan="7" align="center"><h3>Game controllers</h3>Off unless <code>"controllers": true</code> in the model's file in <code>configs/</code></td></tr>
+<tr><th>Feature</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td><a href="#xbox">Xbox controller rumble</a></td><td align="center">✅</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#logitech">Logitech racing wheels</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#switch">Switch Pro and Joy-Con rumble</a></td><td align="center">–</td><td align="center">–</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#stadia">Google Stadia controller rumble</a></td><td align="center">–</td><td align="center">–</td><td align="center">–</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#switch-2">Nintendo Switch 2 controllers</a>, by USB cable only</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td colspan="7" align="center"><h3>Apps and containers</h3></td></tr>
+<tr><th>Feature</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td><a href="https://github.com/ravindu644/Droidspaces-OSS/releases">Droidspaces</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="https://docs.kernel.org/userspace-api/ntsync.html">NTSync</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
+<tr><td><a href="#big-iso">Boot a PC from ISO files over 2.36 GB</a>, shown as a DVD; off unless <code>"big_iso": true</code> in the model's file in <code>configs/</code></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="https://github.com/Sakion-Team/Re-Kernel">Re-Kernel module</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td colspan="7" align="center"><h3>Compatibility</h3></td></tr>
+<tr><th>Feature</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
+<tr><td><a href="#kmi-check">KMI check</a> vs tree ABI and stock drivers</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+<tr><td><a href="#magisk-warning">The installer warns when it finds Magisk</a>; cancelling there flashes nothing and is reported as failed</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
+</table>
 
 ## Security
 
