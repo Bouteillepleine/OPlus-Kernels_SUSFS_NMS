@@ -1702,6 +1702,9 @@ runs:
           grep -qF "$v" "$KB" || { echo "::error::FinaSU's Kbuild no longer has $v"; exit 1; }
         done
 
+        # kernel_patches looks for this function by the name it had before 2.3.1.
+        sed -i 's/\brefresh_policy_caches\b/reset_avc_cache/' KernelSU/kernel/selinux/rules.c
+
         patches=(pkg_observer_release_data finasu_selinux finasu_susfs_filters finasu_umount_order)
         # NoMount is built in, so the module of the same name that FinaSU's app can load stays out.
         if [ "${OP_NMS:-}" = true ]; then patches+=(finasu_block_nomount); fi
