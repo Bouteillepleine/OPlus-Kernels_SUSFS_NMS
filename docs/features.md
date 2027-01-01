@@ -11,6 +11,7 @@ Which kernel has what, then a short explanation of the features that have no pro
 <tr><td><a href="https://gitlab.com/simonpunk/susfs4ksu">SUSFS v2.4.0</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">⚙️</td></tr>
 <tr><td><a href="https://github.com/Bouteillepleine/NoMount-Suite">NoMount Suite</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td><a href="https://github.com/soranerai/vpnhide_next">VPNHide</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#kpm">KPM kernel modules</a>; off unless <code>"kpm": true</code> in the model's file in <code>configs/</code></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td colspan="7" align="center"><h3>Security</h3></td></tr>
 <tr><th>Feature</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
 <tr><td><a href="https://github.com/Bouteillepleine/kernel_patches">Critical CVE fixes</a></td><td align="center">26</td><td align="center">33</td><td align="center">43</td><td align="center">44</td><td align="center">44</td><td align="center">–</td></tr>
@@ -66,13 +67,29 @@ Which kernel has what, then a short explanation of the features that have no pro
 <tr><td><a href="https://docs.kernel.org/userspace-api/ntsync.html">NTSync</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
 <tr><td><a href="#big-iso">Boot a PC from ISO files over 2.36 GB</a>, shown as a DVD; off unless <code>"big_iso": true</code> in the model's file in <code>configs/</code></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td><a href="#ntfs">NTFS drives</a>, for root; off unless <code>"ntfs": true</code> in the model's file in <code>configs/</code></td><td align="center">–</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
-<tr><td><a href="#kpm">KPM kernel modules</a>; off unless <code>"kpm": true</code> in the model's file in <code>configs/</code></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td><a href="https://github.com/Sakion-Team/Re-Kernel">Re-Kernel module</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td colspan="7" align="center"><h3>Compatibility</h3></td></tr>
 <tr><th>Feature</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
 <tr><td><a href="#kmi-check">KMI check</a> vs tree ABI and stock drivers</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
 <tr><td><a href="#magisk-warning">The installer warns when it finds Magisk</a>; cancelling there flashes nothing and is reported as failed</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
 </table>
+
+## Root and hiding
+
+<a id="kpm"></a>
+
+### KPM kernel modules
+
+KPMs are small modules that change the running kernel. With this option the kernel is already patched for them, and the release has the module that loads them: install it, restart, then add your KPMs in its page. Turn it on with `"kpm": true` in the model's file in `configs/`.
+
+- Don't press Uninstall in the module's page: it takes the patch out of your kernel.
+- In SukiSU leave KPM on "Follow Kernel". A kernel patched twice does not start, so our installer stops before that.
+- Only add KPMs you trust: they can do anything, and a bad one can stop the phone from starting.
+- Root detectors may notice it.
+
+Started on a OnePlus 15 so far, the other kernels only in an emulator.
+
+Source: [KPatch-Next-EXP](https://github.com/741afb7/KPatch-Next-EXP) and [its module](https://github.com/741afb7/KPatch-Next-Module-EXP)
 
 ## Security
 
@@ -311,21 +328,6 @@ Source: [usb_big_iso.patch](../patches/common/usb_big_iso.patch), based on [PiKV
 Lets the kernel read and write USB drives formatted by Windows. Android normally does not open them by itself, so you mount the drive as root. Not available on 5.10. Turn it on with `"ntfs": true` in the model's file in `configs/`.
 
 Source: [Linux driver ntfs3](https://docs.kernel.org/filesystems/ntfs3.html)
-
-<a id="kpm"></a>
-
-### KPM kernel modules
-
-KPMs are small modules that change the running kernel. With this option the kernel is already patched for them, and the release has the module that loads them: install it, restart, then add your KPMs in its page. Turn it on with `"kpm": true` in the model's file in `configs/`.
-
-- Don't press Uninstall in the module's page: it takes the patch out of your kernel.
-- In SukiSU leave KPM on "Follow Kernel". A kernel patched twice does not start, so our installer stops before that.
-- Only add KPMs you trust: they can do anything, and a bad one can stop the phone from starting.
-- Root detectors may notice it.
-
-Started on a OnePlus 15 so far, the other kernels only in an emulator.
-
-Source: [KPatch-Next-EXP](https://github.com/741afb7/KPatch-Next-EXP) and [its module](https://github.com/741afb7/KPatch-Next-Module-EXP)
 
 ## Compatibility
 

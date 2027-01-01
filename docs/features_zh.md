@@ -11,6 +11,7 @@
 <tr><td><a href="https://gitlab.com/simonpunk/susfs4ksu">SUSFS v2.4.0</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">⚙️</td></tr>
 <tr><td><a href="https://github.com/Bouteillepleine/NoMount-Suite">NoMount Suite</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td><a href="https://github.com/soranerai/vpnhide_next">VPNHide</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#kpm">KPM 内核模块</a>；默认关闭，在 <code>configs/</code> 中对应机型的文件里设置 <code>"kpm": true</code> 即可开启</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td colspan="7" align="center"><h3>安全</h3></td></tr>
 <tr><th>功能</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
 <tr><td><a href="https://github.com/Bouteillepleine/kernel_patches">高危 CVE 修复</a></td><td align="center">26</td><td align="center">33</td><td align="center">43</td><td align="center">44</td><td align="center">44</td><td align="center">–</td></tr>
@@ -66,13 +67,29 @@
 <tr><td><a href="https://docs.kernel.org/userspace-api/ntsync.html">NTSync</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
 <tr><td><a href="#big-iso">用超过 2.36 GB 的 ISO 文件启动电脑</a>，以 DVD 形式呈现；默认关闭，在 <code>configs/</code> 中对应机型的文件里设置 <code>"big_iso": true</code> 即可开启</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td><a href="#ntfs">NTFS 磁盘</a>，需 root；默认关闭，在 <code>configs/</code> 中对应机型的文件里设置 <code>"ntfs": true</code> 即可开启</td><td align="center">–</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
-<tr><td><a href="#kpm">KPM 内核模块</a>；默认关闭，在 <code>configs/</code> 中对应机型的文件里设置 <code>"kpm": true</code> 即可开启</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td><a href="https://github.com/Sakion-Team/Re-Kernel">Re-Kernel 模块</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td colspan="7" align="center"><h3>兼容性</h3></td></tr>
 <tr><th>功能</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
 <tr><td><a href="#kmi-check">KMI 检查</a>（对比源码树 ABI 与原厂驱动）</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
 <tr><td><a href="#magisk-warning">安装程序检测到 Magisk 时会警告</a>；此时取消不会刷入任何内容，并报告为安装失败</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
 </table>
+
+## Root 与隐藏
+
+<a id="kpm"></a>
+
+### KPM 内核模块
+
+KPM 是用于修改运行中内核的小型模块。启用此选项后，内核已预先打好补丁，发布页也会附带用于加载 KPM 的模块：安装模块并重启，然后在其页面中添加 KPM。在 `configs/` 中对应机型的文件里设置 `"kpm": true` 即可开启。
+
+- 不要在该模块的页面中点击“卸载”：这会移除内核中的补丁。
+- 在 SukiSU 中请将 KPM 保持为“跟随内核”。重复打补丁的内核无法启动，因此我们的安装程序会提前停止。
+- 只添加你信任的 KPM：它们拥有全部权限，有问题的 KPM 可能导致手机无法启动。
+- Root 检测工具可能会发现它。
+
+目前仅在一加 15 上启动过，其他内核仅在模拟器中测试。
+
+来源：[KPatch-Next-EXP](https://github.com/741afb7/KPatch-Next-EXP) 及[其模块](https://github.com/741afb7/KPatch-Next-Module-EXP)
 
 ## 安全
 
@@ -311,21 +328,6 @@ KFENCE 用于发现内核中的内存错误。启用某个选项时，它每次�
 让内核可以读写 Windows 格式化的 USB 磁盘。Android 一般不会自动打开它们，需要以 root 身份手动挂载。5.10 不支持。在 `configs/` 中对应机型的文件里设置 `"ntfs": true` 即可开启。
 
 来源：[Linux 驱动 ntfs3](https://docs.kernel.org/filesystems/ntfs3.html)
-
-<a id="kpm"></a>
-
-### KPM 内核模块
-
-KPM 是用于修改运行中内核的小型模块。启用此选项后，内核已预先打好补丁，发布页也会附带用于加载 KPM 的模块：安装模块并重启，然后在其页面中添加 KPM。在 `configs/` 中对应机型的文件里设置 `"kpm": true` 即可开启。
-
-- 不要在该模块的页面中点击“卸载”：这会移除内核中的补丁。
-- 在 SukiSU 中请将 KPM 保持为“跟随内核”。重复打补丁的内核无法启动，因此我们的安装程序会提前停止。
-- 只添加你信任的 KPM：它们拥有全部权限，有问题的 KPM 可能导致手机无法启动。
-- Root 检测工具可能会发现它。
-
-目前仅在一加 15 上启动过，其他内核仅在模拟器中测试。
-
-来源：[KPatch-Next-EXP](https://github.com/741afb7/KPatch-Next-EXP) 及[其模块](https://github.com/741afb7/KPatch-Next-Module-EXP)
 
 ## 兼容性
 
