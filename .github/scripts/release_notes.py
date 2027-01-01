@@ -27,7 +27,7 @@ T = {
            "commit": "Commit",
            "mgr": "Manager. Install this one, and don't let it update itself past this kernel",
            "spoof": "Same manager under a random package name", "one": ". Install one of the two",
-           "nomgr": "Manager | Not attached to this release. Take one built for driver %s from [%s releases](%s)",
+           "nomgr": "Manager: not attached to this release. Take one built for driver %s from [%s releases](%s)",
            "nms": "NoMount Suite, optional. One metamodule at a time",
            "susfs_mod": "SUSFS module (sidex15), optional: ksu_susfs, uname spoof at boot, settings. Install it online",
            "susfs_baka": ". On BakaSU turn off SUSFS manager in the app first, or `su` breaks",
@@ -35,7 +35,7 @@ T = {
            "awg": "Kernel mode for the AmneziaWG VPN app (3.1 or newer), one per kernel: pick yours",
            "ut": "Internet from another Android phone or 4G stick over USB (RNDIS), optional module, one per kernel: pick yours. Not needed to share this phone's own internet. This phone normally needs Android 15 or newer",
            "ug": "USB debugging only while on a PC: off when unplugged or on a charger, back on a PC if you had it on. Optional module, one for all devices",
-           "rec": "Config, symbols and KMI report of each kernel", "sum": "SHA256 of every file", "file": "| File | What it is |"},
+           "stock": "The original kernel of the OnePlus 16, to go back", "rec": "Config, symbols and KMI report of each kernel", "sum": "SHA256 of every file"},
     "zh": {"susfs_off": "关闭", "cve": "CVE 修复", "list": "列表", "sched": "调度器",
            "cves": "%s 个高危 CVE 修复", "cves_per": "各内核 %d 至 %d 个高危 CVE 修复", "sep": "、", "and": " 与 ",
            "bore_off": "BORE（`sched_bore` = 1 前关闭）", "adios": "，默认 I/O 调度器", "bfq": "（5.10、5.15：已内置，高通固件开机时会选用 BFQ）",
@@ -46,7 +46,7 @@ T = {
            "commit": "提交",
            "mgr": "管理器。请安装此版本，并且不要让它自动更新到超出本内核的版本",
            "spoof": "同一管理器，使用随机包名", "one": "。二选一安装",
-           "nomgr": "管理器 | 本次发布未附带。请从 [%s Releases](%s) 获取为驱动 %s 构建的版本",
+           "nomgr": "管理器：本次发布未附带。请从 [%s Releases](%s) 获取为驱动 %s 构建的版本",
            "nms": "NoMount Suite，可选。同一时间只能启用一个元模块",
            "susfs_mod": "SUSFS 模块（sidex15），可选：ksu_susfs、开机时伪装内核版本、SUSFS 设置。安装时请保持联网",
            "susfs_baka": "。在 BakaSU 上请先在应用中关闭 SUSFS 管理，否则 `su` 会失效",
@@ -54,7 +54,7 @@ T = {
            "awg": "AmneziaWG VPN 应用（3.1 或更新版本）的内核模式，每个内核一个：请选择你的内核",
            "ut": "通过 USB 使用其他安卓手机或 4G 网卡的网络（RNDIS），可选模块，每个内核一个：请选择你的内核。共享本机网络不需要它。本机一般需要 Android 15 或更高版本",
            "ug": "仅在连接电脑时开启 USB 调试：拔线或接充电器时关闭，接回电脑后若原先开启则自动恢复。可选模块，所有机型通用",
-           "rec": "每个内核的配置、导出符号与 KMI 报告", "sum": "所有文件的 SHA256", "file": "| 文件 | 说明 |"},
+           "stock": "一加 16 的原厂内核，用于恢复", "rec": "每个内核的配置、导出符号与 KMI 报告", "sum": "所有文件的 SHA256"},
 }
 
 
@@ -63,10 +63,10 @@ STOCK_BOOT = E("OP16_STOCK_BOOT")
 OP16 = {
     "en": ("**OnePlus 16: nobody has confirmed yet that these kernels start on a phone.** Only for the Chinese PYB110 on 17.0.2.301 or 302. "
            "It's the stock kernel with %s. %sOnce on 302, never go back to 301 firmware. "
-           "[Read the guide first](%s) · [stock boot.img](%s)",
+           "[Read the guide first](%s)",
            {"root": "root", "susfs": "root and SUSFS", "both": "root, or root and SUSFS"}, "Start with the root only ZIP. ", "docs/oneplus16.md"),
     "zh": ("**一加 16：尚无人确认这些内核能在手机上启动。** 仅适用于国行 PYB110，系统 17.0.2.301 或 302。原厂内核加%s。%s升级到 302 后切勿降级到 301。"
-           "[请先阅读指南](%s) · [原厂 boot.img](%s)",
+           "[请先阅读指南](%s)",
            {"root": " root", "susfs": " root 与 SUSFS", "both": " root，或加 root 与 SUSFS"}, "请先刷仅 root 的 ZIP。", "docs/oneplus16_zh.md"),
 }
 
@@ -231,32 +231,15 @@ def notes():
         sys.exit("no AK3 zips besides the test kernels")
     susfs = E("SUSFS_VER") or E("RN_SUSFS_PER")
     built = [by[m] for m in sorted({d["model"] for d in devs}) if m in by]
-    rows, fw, used = [], [], set()
-    for d in sorted(devs, key=lambda d: [int(x) for x in re.findall(r"\d+", d["model"] + "_" + d["kv"])]):
+    kernels, fw = sorted(devs, key=lambda d: by_kernel(d["model"])), []
+    for d in kernels:
         full_kv = d["kv"].split("-", 1)[-1]
         c = by.get("%s-%s" % (d["model"], full_kv)) or by.get(d["model"]) or {}
-        f = features(c, susfs)
-        icons = [i for k, i in ICONS if f[k]]
-        used.update(icons)
-        cell = "<br>".join("   ".join(icons[i:i + 4]) for i in range(0, len(icons), 4)) or "–"
-        covers = c.get("covers") or "-"
-        link = "[%s](%s/%s.zip)" % (d["model"], DL, d["zip"]) + ("<br><sub>%s</sub>" % phones(covers) if covers != "-" else "")
         banner = "%s-%s-%s" % (full_kv, d["kv"].split("-")[0], c["uname"]) if c.get("uname") else "n/a"
         if c.get("stock_release") and c.get("stock_release") != "-":
             banner = c["stock_release"]
         if banner != "n/a":
-            fw.append("%s|%s|%s|%s" % (banner, d["kv"], d["model"], covers))
-        kv_col, match = d["kv"], banner
-        m = re.fullmatch(r"(android\d+)-(\d+\.\d+)(?:\.\d+)?", d["kv"])
-        if KMI and m:
-            gen = re.search(r"GEN(\d+)$", d["model"])
-            kv_col = "%s-%s%s" % (m.group(1), m.group(2), " GEN" + gen.group(1) if gen else "")
-            match = uname_of(d)
-        rows.append("| %s | %s | `%s`%s | %s |" % (link, kv_col, match, chip(d) if KMI else "", cell))
-    for d in sorted(bare, key=lambda d: d["model"]):
-        root = d["model"] == op16_models(bare, by)[0]
-        rows.append("| [%s](%s/%s.zip)<br><sub>%s, not confirmed yet</sub> | android17-6.18 | `%s` | %s |"
-                    % (d["model"], DL, d["zip"], by[d["model"]]["covers"], op16_uname(bare, by), "Root only" if root else "🧷 SUSFS"))
+            fw.append("%s|%s|%s|%s" % (banner, d["kv"], d["model"], c.get("covers") or "-"))
 
     ver = devs[0]["ver"]
     cl = E("RN_CHANGELOG")
@@ -270,7 +253,11 @@ def notes():
             ("One kernel per KMI for the OnePlus, OPPO and Realme phones and tablets listed under **Downloads**" if KMI else
              "OnePlus kernels for OxygenOS and ColorOS 16 and 17",
              ", ".join(x for x in (ROOT + " root", contents("en", built)) if x), nomount_line("en", built)), ""]
-    out += ["| ⬇️ Download | 📲 Install |", "|---|---|",
+    if cl:
+        out += ["## 📝 What changed", "", open(cl, encoding="utf-8").read().strip(), ""]
+    if note:
+        out += [note, ""]
+    out += ["## 📦 Downloads", "", "| ⬇️ Download | 📲 Install |", "|---|---|",
             ("| Your KMI's `AK3_…zip` from **Downloads**<br>One manager APK from **Other files** "
              "| %s<br>Details: [README](%s#readme) |"
              % (steps("en", "Pick the kernel whose `uname -r` matches yours", BACKUP["en"], "Flash the ZIP with [Kernel Flasher](%s)" % KF,
@@ -292,17 +279,9 @@ def notes():
           "| 1. 用 [Kernel Flasher](%s) 刷入 ZIP<br>2. 安装管理器 APK<br>3. %s<br>详见：[中文 README](%s) |" % (KF, REBOOT["zh"], readme_zh), "", REPORT["zh"], ""]
     if note:
         zh += ["### 🔁 同固件内核", "", "见上方英文表格：表中内核的 `uname -r` 与原厂固件一致，Play Integrity 保持通过。", ""]
-    zh += op16("zh", bare, by) + ["### 🧰 其他文件", "", "<!--OTHER_FILES_ZH-->", "", "### 🔧 构建", ""] + build_rows("zh", ver) + ["", STAR["zh"], "", "</details>", ""]
+    zh += op16("zh", bare, by) + inside("zh", kernels, bare, by, susfs) + ["### 🧰 其他文件", "", "<!--OTHER_FILES_ZH-->", "", "### 🔧 构建", ""] + build_rows("zh", ver) + ["", STAR["zh"], "", "</details>", ""]
     # GitHub's releases page cuts the notes at 10000 characters: everything to download comes before that.
-    out += ["## 📦 Downloads", "", "<details>", "<summary>Pick your device</summary>", "",
-            "**Feature key:** " + " · ".join(i for _, i in ICONS if i in used), "",
-            ("| Model | KMI | Your `uname -r` | Features |" if KMI else "| Model | Kernel Version | Must match your `uname -r` | Features |"), "|---|---|---|---|"] + rows + ["", "</details>", ""]
-    out += op16("en", bare, by)
-    out += ["## 🧰 Other files", "", "<!--OTHER_FILES-->", ""]
-    if cl:
-        out += ["## 📝 What changed", "", open(cl, encoding="utf-8").read().strip(), ""]
-    if note:
-        out += [note, ""]
+    out += kernel_boxes(kernels, bare, by, link=True) + op16("en", bare, by) + ["## 🧰 Other files", "", "<!--OTHER_FILES-->", ""] + inside("en", kernels, bare, by, susfs)
     out += zh
     out += ["## 🔧 Build", ""] + build_rows("en", ver) + [""]
     out += ["Credits and full docs: [README](%s#readme)." % BASE, "", STAR["en"]]
@@ -313,21 +292,21 @@ def notes():
 # in column order: [{"name": "KernelSU Next", "tag": "KSUN", "ref": "dev", "sha": "<40 hex>"}, ...].
 APK_OF = {"KSUN": r"^KernelSU_Next_", "KSU": r"^KernelSU_(?!Next)", "SUKISU": r"^SukiSU", "BAKASU": r"^BakaSU", "FINASU": r"^FinaSU"}
 TC = {
-    "en": {"intro": "One kernel per KMI and root manager%s ([all features](%s)).%s", "in": ", with ",
+    "en": {"intro": "One kernel per KMI and root manager%s.%s", "in": ", with ",
            "dl": "| ⬇️ Download | 📲 Install |", "dl_l": "1. Find your phone and `uname -r` under **Which kernel?**<br>2. Go to your root manager's row in **Downloads**"
                  "<br>3. Take its app and the ZIP of your kernel",
            "flash": "Flash the ZIP with [Kernel Flasher](%s)", "apk": "Install the app", "boot": REBOOT["en"],
-           "more": "<br>Details: [README](%s)", "features": "docs/features.md",
+           "more": "Details: [README](%s)",
            "own": "New manager? Flash its ZIP, then install its app. Don't let it update past this kernel.",
            "spoof": "Spoofed: the same app under a random package name. Install one of the two.", "none": "Not attached to this release, needs driver %s",
            "same": ", same on all %d"},
-    "zh": {"intro": "每个 KMI 与 root 管理器各一个内核%s（[全部功能](%s)）。%s", "in": "，包含 ",
-           "dl": "| ⬇️ 下载 | 📲 安装 |", "dl_l": "1. 在上方 **Which kernel?** 表格中找到你的机型并核对 `uname -r`<br>2. 在 **Downloads** 表格中找到你的 root 管理器所在行"
+    "zh": {"intro": "每个 KMI 与 root 管理器各一个内核%s。%s", "in": "，包含 ",
+           "dl": "| ⬇️ 下载 | 📲 安装 |", "dl_l": "1. 在上方 **Which kernel?** 中找到你的机型并核对 `uname -r`<br>2. 在 **Downloads** 表格中找到你的 root 管理器所在行"
                  "<br>3. 从该行下载管理器应用，以及你的内核对应的 ZIP",
            "flash": "用 [Kernel Flasher](%s) 刷入 ZIP", "apk": "安装该行的管理器应用", "boot": REBOOT["zh"],
-           "more": "<br>详见：[中文 README](%s)", "features": "docs/features_zh.md",
+           "more": "详见：[中文 README](%s)",
            "own": "要更换管理器，请先刷入该管理器所在行中你内核的 ZIP，再安装其应用。不要让管理器自动更新到超出本内核的版本。",
-           "see": "spoofed 为使用随机包名的同一应用，二选一安装。其他文件与构建信息见 **Other files** 与 **Build** 表格。"},
+           "see": "spoofed 为使用随机包名的同一应用，二选一安装。其他文件与构建信息见 **Other files** 与 **Build**。"},
 }
 
 
@@ -363,7 +342,7 @@ def op16(lang, bare, by):
     text, kinds, first, guide = OP16[lang]
     both = root and susfs
     return [text % (kinds["both" if both else "root" if root else "susfs"], first if both else "",
-                    "%s/blob/%s/%s" % (BASE, DOC_REF, guide), "%s/%s" % (DL, STOCK_BOOT)), ""]
+                    "%s/blob/%s/%s" % (BASE, DOC_REF, guide)), ""]
 
 
 def managers():
@@ -379,14 +358,20 @@ def managers():
     return devs, out
 
 
-def kernel_rows(kernels, bare, by):
-    """Which kernel is for which phone."""
-    rows = ["| Kernel / 内核 | `uname -r` | Phones / 机型 |", "|---|---|---|"]
-    for k in kernels:
-        rows.append("| **%s** | `%s`%s | %s |" % (k["model"], uname_of(k), chip(k), phones((by.get(k["model"]) or {}).get("covers") or "") or "–"))
-    if bare:
-        rows.append("| **%s** | `%s` | %s (not confirmed yet / 尚未确认) |" % (bare[0]["model"].replace("-SUSFS", ""), op16_uname(bare, by), by[bare[0]["model"]]["covers"]))
-    return rows
+def box(title, uname, note, text):
+    """One kernel and its phones. A table with columns is hard to read on a phone."""
+    return "<tr><td><h3>%s · <code>%s</code>%s</h3>%s%s</td></tr>" % (title, uname, note, text, "" if "<br>" in text else "<br>")
+
+
+def kernel_boxes(kernels, bare, by, link=False):
+    """Which kernel is for which phone. With link, the title downloads it."""
+    title = lambda d: '<a href="%s/%s.zip">%s</a>' % (DL, d["zip"], d["model"]) if link else d["model"]
+    rows = [box(title(k), uname_of(k), chip(k), phones((by.get(k["model"]) or {}).get("covers") or "") or "–") for k in kernels]
+    root = op16_models(bare, by)[0]
+    for d in sorted(bare, key=lambda d: d["model"]) if link else bare[:1]:
+        what = (" (root only)" if d["model"] == root else " (root and SUSFS)") if link else ""
+        rows.append(box(title(d) if link else d["model"].replace("-SUSFS", ""), op16_uname(bare, by), what, by[d["model"]]["covers"] + " (not confirmed yet / 尚未确认)"))
+    return ["<table>"] + rows + ["</table>", ""]
 
 
 def inside(lang, kernels, bare, by, susfs):
@@ -470,22 +455,22 @@ def combined_notes():
     def head(lang, readme):
         t = TC[lang]
         what = contents(lang, built)
-        how = steps(lang, BACKUP[lang], t["flash"] % KF, t["apk"], t["boot"], BANNER[lang] % UNAME[lang] if susfs else "")
-        return [t["intro"] % (t["in"] + what if what else "", "%s/blob/%s/%s" % (BASE, DOC_REF, t["features"]), nomount_line(lang, built)), "",
-                t["dl"], "|---|---|", "| %s | %s |" % (t["dl_l"], how + t["more"] % readme), ""]
+        how = steps(lang, BACKUP[lang], t["flash"] % KF, t["apk"], t["boot"])
+        more = (BANNER[lang] % UNAME[lang] + " · " if susfs else "") + t["more"] % readme
+        return [t["intro"] % (t["in"] + what if what else "", nomount_line(lang, built)), ""], [t["dl"], "|---|---|", "| %s | %s |" % (t["dl_l"], how), ""], [more, ""]
 
-    out = ["# " + E("RELEASE_TITLE"), "", ZH_TOP, ""] + head("en", BASE + "#readme")
-    out += ["> [!IMPORTANT]", "> " + REPORT["en"], ">", "> " + TC["en"]["own"], ""]
-
-    # GitHub's releases page cuts the notes at 10000 characters: the downloads come before that.
-    out += ["## 📦 Downloads", ""] + mgr_rows(kernels, bare, by, devs, mgrs) + [""] + op16("en", bare, by)
-    if any(len(m["apks"]) > 1 for m in mgrs):
-        out += [TC["en"]["spoof"], ""]
-    out += ["## 📱 Which kernel?", ""] + kernel_rows(kernels, bare, by) + [""] + inside("en", kernels, bare, by, susfs) + ["## 🧰 Other files", "", "<!--OTHER_FILES-->", ""]
+    intro, card, more = head("en", BASE + "#readme")
+    out = ["# " + E("RELEASE_TITLE"), "", ZH_TOP, ""] + intro
     cl = E("RN_CHANGELOG")
     if cl and os.path.exists(cl) and os.path.getsize(cl):
         out += ["## 📝 What changed", "", open(cl, encoding="utf-8").read().strip(), ""]
-    out += ["<details>", "<summary><b>简体中文</b></summary>", ""] + head("zh", readme_zh) + [REPORT["zh"], "", TC["zh"]["own"], ""] + inside("zh", kernels, bare, by, susfs) + [TC["zh"]["see"], ""]
+    # GitHub's releases page cuts the notes at 10000 characters: the downloads come before that.
+    out += ["## 📦 Downloads", ""] + card + ["> [!IMPORTANT]", "> " + REPORT["en"], ">", "> " + TC["en"]["own"], ""] + mgr_rows(kernels, bare, by, devs, mgrs) + [""] + op16("en", bare, by)
+    if any(len(m["apks"]) > 1 for m in mgrs):
+        out += [TC["en"]["spoof"], ""]
+    out += ["## 🧰 Other files", "", "<!--OTHER_FILES-->", "", "## 📱 Which kernel?", ""] + kernel_boxes(kernels, bare, by) + more + inside("en", kernels, bare, by, susfs)
+    intro, card, more = head("zh", readme_zh)
+    out += ["<details>", "<summary><b>简体中文</b></summary>", ""] + intro + card + more + [REPORT["zh"], "", TC["zh"]["own"], ""] + inside("zh", kernels, bare, by, susfs) + [TC["zh"]["see"], ""]
     out += op16("zh", bare, by) + [STAR["zh"], "", "</details>", ""]
     out += ["## 🔧 Build", ""] + combined_build_rows("en", mgrs) + ["", STAR["en"]]
     return "\n".join(out) + "\n"
@@ -496,7 +481,7 @@ def file_rows(lang):
     combined = bool(E("RN_COMBINED"))
     # A combined release lists its APKs under Root managers instead.
     apks = [] if combined else sorted(os.path.basename(a) for a in glob.glob("managers/*.apk"))
-    rows = [t["file"], "|---|---|"]
+    rows = []
     driver = (zips() or [{"ver": "?"}])[0]["ver"]
     both = any("spoofed" in a for a in apks) and any("spoofed" not in a for a in apks)
     for a in sorted(apks, key=lambda a: "spoofed" in a):
@@ -504,31 +489,33 @@ def file_rows(lang):
         old = older_build(a, driver)
         if old:
             what += "<br>⚠️ " + t["older"] % (old, driver)
-        rows.append("| [%s](%s/%s) | %s |" % (a, DL, a, what))
+        rows.append("- [%s](%s/%s)<br>%s" % (a, DL, a, what))
     if not apks and not combined:
-        rows.append("| " + t["nomgr"] % ((driver, ROOT, E("RN_MGR_RELEASES")) if lang == "en" else (ROOT, E("RN_MGR_RELEASES"), driver)) + " |")
+        rows.append("- " + t["nomgr"] % ((driver, ROOT, E("RN_MGR_RELEASES")) if lang == "en" else (ROOT, E("RN_MGR_RELEASES"), driver)))
     ma = E("MOD_ASSET")
     if ma:
         url = "%s/%s" % (DL, ma) if on(E("MOD_MIRRORED")) else E("MOD_URL")
-        rows.append("| [%s](%s) | %s |" % (ma, url, t["nms"]))
+        rows.append("- [%s](%s)<br>%s" % (ma, url, t["nms"]))
     sa = E("SUSFS_MOD_ASSET")
     if sa:
         url = "%s/%s" % (DL, sa) if on(E("SUSFS_MOD_MIRRORED")) else E("SUSFS_MOD_URL")
         baka = "BakaSU" in E("RN_ROOT_NAME")
-        rows.append("| [%s](%s) | %s |" % (sa, url, t["susfs_mod"] + (t["susfs_baka"] if baka else "")))
+        rows.append("- [%s](%s)<br>%s" % (sa, url, t["susfs_mod"] + (t["susfs_baka"] if baka else "")))
     for f in glob.glob(ART + "/UsbAdbGate_*.zip"):
         z = os.path.basename(f)
-        rows.append("| [%s](%s/%s) | %s |" % (z, DL, z, t["ug"]))
+        rows.append("- [%s](%s/%s)<br>%s" % (z, DL, z, t["ug"]))
+    if STOCK_BOOT and os.path.exists(ART + "/" + STOCK_BOOT):
+        rows.append("- [%s](%s/%s)<br>%s" % (STOCK_BOOT, DL, STOCK_BOOT, t["stock"]))
     if os.path.exists("00_BUILD_RECORDS.zip"):
-        rows.append("| `00_BUILD_RECORDS.zip` | %s |" % t["rec"])
+        rows.append("- `00_BUILD_RECORDS.zip`<br>%s" % t["rec"])
     if os.path.exists("00_CHECKSUMS.txt"):
-        rows.append("| `00_CHECKSUMS.txt` | %s |" % t["sum"])
+        rows.append("- `00_CHECKSUMS.txt`<br>%s" % t["sum"])
     # Long rows, so last: a cut on the releases page then only hits these.
     for what, key, files in (("Re-Kernel", "rk", glob.glob(ART + "/ReKernel_*.zip")), ("AmneziaWG", "awg", glob.glob(ART + "/AmneziaWG_*.zip")),
                              ("USB internet", "ut", glob.glob(ART + "/UsbTether_*.zip"))):
         if files:
             names = sorted((os.path.basename(f) for f in files), key=lambda z: by_kernel(z.split("_")[1]))
-            rows.append("| **%s:** %s | %s |" % (what, " · ".join("[%s](%s/%s)" % (short(z.split("_")[1]), DL, z) for z in names), t[key]))
+            rows.append("- **%s:** %s<br>%s" % (what, " · ".join("[%s](%s/%s)" % (short(z.split("_")[1]), DL, z) for z in names), t[key]))
     return "\n".join(rows)
 
 
