@@ -99,7 +99,7 @@ on:
         type: boolean
         default: false
       usb_tether_module:
-        description: 'Internet from another Android phone or 4G stick over USB (RNDIS), optional module: also build it as a KSU module (UsbTether_<device>_*.zip) and attach it to the release.'
+        description: 'Internet from another Android phone or 4G stick over USB (RNDIS), and CH341 and CP210x serial adapters, optional module: also build it as a KSU module (UsbTether_<device>_*.zip) and attach it to the release.'
         required: false
         type: boolean
         default: false
@@ -217,7 +217,7 @@ on:
         type: boolean
         default: false
       usb_tether_module:
-        description: "Internet from another Android phone or 4G stick over USB (RNDIS), optional module: also build it as a KSU module (UsbTether_<device>_*.zip) and attach it to the release."
+        description: "Internet from another Android phone or 4G stick over USB (RNDIS), and CH341 and CP210x serial adapters, optional module: also build it as a KSU module (UsbTether_<device>_*.zip) and attach it to the release."
         required: false
         type: boolean
         default: false
@@ -746,7 +746,7 @@ jobs:
             echo "| 🕵️ VPNHide | ${{ inputs.enable_vpnhide && '✅ requested · kernel half only, needs the daemon + app' || '❌ · per-device `vpnhide` key only' }} |"
             echo "| 🧊 Re-Kernel module | ${{ inputs.rekernel_module && '✅ · \`ReKernel_DEVICE_….zip\` per device' || '❌' }} |"
             echo "| 🔐 AmneziaWG module | ${{ inputs.amneziawg_module && '✅ · \`AmneziaWG_DEVICE_….zip\` per device' || '❌' }} |"
-            echo "| 🔌 Internet over USB module | ${{ inputs.usb_tether_module && '✅ · \`UsbTether_DEVICE_….zip\` per device' || '❌' }} |"
+            echo "| 🔌 USB internet and serial module | ${{ inputs.usb_tether_module && '✅ · \`UsbTether_DEVICE_….zip\` per device' || '❌' }} |"
             echo "| 🔒 USB debugging module | ${{ inputs.usb_adb_module && '✅ · one \`UsbAdbGate_….zip\` for all devices' || '❌' }} |"
             echo "| 🐞 Debug artifacts | ${{ inputs.debug && '✅' || '❌' }} |"
             echo ""

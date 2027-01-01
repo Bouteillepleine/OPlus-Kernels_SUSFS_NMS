@@ -121,7 +121,7 @@ on:
         type: boolean
         default: true
       usb_tether_module:
-        description: "Internet from another Android phone or 4G stick over USB (RNDIS), optional module: also build it as a KSU module (UsbTether_<device>_*.zip) and attach it to the release."
+        description: "Internet from another Android phone or 4G stick over USB (RNDIS), and CH341 and CP210x serial adapters, optional module: also build it as a KSU module (UsbTether_<device>_*.zip) and attach it to the release."
         required: false
         type: boolean
         default: false

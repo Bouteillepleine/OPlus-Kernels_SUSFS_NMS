@@ -25,6 +25,7 @@
   "ntsync": true,
   "controllers": false,
   "big_iso": false,
+  "ntfs": false,
   "blacklist_modules": "",
   "uname": "8-o-01214-gbee5b6ef6244",
   "ktimestamp": "Fri Aug 7 06:32:56 UTC 2026",
