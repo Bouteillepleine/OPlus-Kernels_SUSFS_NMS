@@ -161,7 +161,7 @@ t = notes(w, {"RN_COMBINED": json.dumps([{"name": n, "tag": g, "ref": "main", "s
               "RN_CVE_PER": "5.10: 12 · 5.15: 16 · 6.1: 20 · 6.6: 21 · 6.12: 19", "RN_ADIOS_VER": "3.2.1", "NOMOUNT_VERSION": "1.36.14",
               "RN_ENABLE_AFDO": "true", "RN_ENABLE_MLGO": "true", "MOD_VER": "v1.3.222", "MOD_ASSET": "00_NoMount-Module-v1.3.222.zip",
               "RN_CHANGELOG": w + "/changelog.md", "MOD_MIRRORED": "true", "SUSFS_MOD_ASSET": "ksu_module_susfs_2.4.0.zip", "SUSFS_MOD_MIRRORED": "true"})
-check("12 to 21 critical CVE fixes" in t and "BBRv3" in t and "/docs/play-integrity.md)" in t and "/docs/play-integrity_zh.md)" in t, "combined: the intro says what is in the kernels")
+check("12 to 21 critical CVE fixes" in t and "BBRv3" in t and "/docs/play-integrity.md)" in t and "/docs/play-integrity_zh.md)" in t and "/docs/features_zh.md)" in t, "combined: the intro says what is in the kernels")
 check("## 📝 What changed\n\n- one" in t, "combined: the changelog is in the notes")
 size = t.index("## 🧰 Other files")
 check(size < 9950 and t.index("**OnePlus 16: nobody") < size,

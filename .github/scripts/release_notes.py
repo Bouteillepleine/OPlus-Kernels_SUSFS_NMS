@@ -306,7 +306,7 @@ TC = {
            "flash": "用 [Kernel Flasher](%s) 刷入 ZIP", "apk": "安装该行的管理器应用", "boot": REBOOT["zh"],
            "more": "详见：[中文 README](%s)",
            "own": "要更换管理器，请先刷入该管理器所在行中你内核的 ZIP，再安装其应用。不要让管理器自动更新到超出本内核的版本。",
-           "see": "spoofed 为使用随机包名的同一应用，二选一安装。其他文件与构建信息见 **Other files** 与 **Build**。"},
+           "see": "spoofed 为使用随机包名的同一应用，二选一安装。其他文件与构建信息见 **Other files** 与 **Build**"},
 }
 
 
@@ -470,7 +470,7 @@ def combined_notes():
         out += [TC["en"]["spoof"], ""]
     out += ["## 🧰 Other files", "", "<!--OTHER_FILES-->", "", "## 📱 Which kernel?", ""] + kernel_boxes(kernels, bare, by) + more + inside("en", kernels, bare, by, susfs)
     intro, card, more = head("zh", readme_zh)
-    out += ["<details>", "<summary><b>简体中文</b></summary>", ""] + intro + card + more + [REPORT["zh"], "", TC["zh"]["own"], ""] + inside("zh", kernels, bare, by, susfs) + [TC["zh"]["see"], ""]
+    out += ["<details>", "<summary><b>简体中文</b></summary>", ""] + intro + card + more + [REPORT["zh"], "", TC["zh"]["own"], ""] + inside("zh", kernels, bare, by, susfs) + [TC["zh"]["see"] + doc("docs/features_zh.md", "功能说明"), ""]
     out += op16("zh", bare, by) + [STAR["zh"], "", "</details>", ""]
     out += ["## 🔧 Build", ""] + combined_build_rows("en", mgrs) + ["", STAR["en"]]
     return "\n".join(out) + "\n"
