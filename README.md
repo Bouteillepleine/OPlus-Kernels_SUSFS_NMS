@@ -34,22 +34,14 @@ If these kernels work well on your phone, a ⭐ star on this repo helps other pe
 Your phone and your `uname -r` both have to match.
 
 <table>
-<tr><th align="left">OPlus-5.10 · <code>5.10.*-android12-*</code></th></tr>
-<tr><td>OnePlus 10 Pro, 10T, 11R, 10R, Ace, Ace Pro, Ace Racing, Ace 2, Ace 2V, Nord 3, Pad (2023), Pad Go<br>OPPO Find X5 Pro, Find X5 Pro (Dimensity), Find N2, Find N2 Flip, Reno 8 Pro+, Reno 9 Pro, Reno 9 Pro+, Reno 10 Pro (PHV110), Reno 10 Pro+, Reno 11 Pro (PJJ110), Pad 2</td></tr>
-<tr><th align="left">OPlus-5.15 · <code>5.15.*-android13-*</code></th></tr>
-<tr><td>OnePlus 11, 12R, Ace 2 Pro, Ace 3, Open, Nord CE4<br>OPPO Find N3, Find X6 Pro, K12, K12 Plus, PLL110</td></tr>
-<tr><th align="left">OPlus-6.1 · <code>6.1.*-android14-*</code> (Snapdragon)</th></tr>
-<tr><td>OnePlus 12, 13R, Ace 3 Pro, Ace 3V, Ace 5, Nord 4, Nord 5, Nord CE6, Pad Pro, Pad 2, Turbo 6V<br>OPPO Find X7 Ultra, K12s, K13 5G, Pad 3 Pro<br>Realme GT5 Pro, GT6</td></tr>
-<tr><th align="left">OPlus-6.1-MTK · <code>6.1.*-android14-*</code> (MediaTek)</th></tr>
-<tr><td>OnePlus Ace 5 Racing, Nord CE5, Turbo 6X (unverified), Pad (MT6897), Pad Go 2<br>OPPO Reno 16 F, K15<br>Realme 16 Pro, GT7 (RMX5061)</td></tr>
-<tr><th align="left">OPlus-6.6 · <code>6.6.*-android15-*</code></th></tr>
-<tr><td>OnePlus 13, 13S, 13T, Ace 5 Pro, Ace 5 Ultra, Ace 6, Turbo 6, Nord 6, Pad 2 (MT6991, unverified), Pad 2 Pro, Pad 3<br>OPPO Find N5, Find X8, Find X8 Pro, Find X8 Ultra, Find X8s, Find X8s+, Find X9s, Reno 14 Pro, Reno 15 5G, Reno 15 Pro, Reno 15c, Reno 16, Reno 16 Pro, K13 Turbo, K13 Turbo Pro, K15 Pro, K15 Pro+, Pad 4 Pro, Pad 5 (OPD2506)<br>Realme 16 Pro+, GT7 (China, RMX6688, unverified), GT7 Pro, GT7T</td></tr>
-<tr><th align="left">OPlus-6.12-GEN5 · <code>6.12.*-android16-5-*</code></th></tr>
-<tr><td>OnePlus 15, 15R, 15T, Ace 6T<br>OPPO Find N6, Find X9, Find X9 Pro<br>Realme GT8 Pro, Neo 8</td></tr>
-<tr><th align="left">OPlus-6.12-GEN6 · <code>6.12.*-android16-6-*</code></th></tr>
-<tr><td>OnePlus 15, 15R, 15T, Ace 6T, Ace 6 Ultra, Pad 3 Pro, Pad 4<br>OPPO Find N6, Find X9, Find X9 Pro, Find X9 Ultra, Find X9s Pro, Pad 5 Pro, Pad Mini<br>Realme GT8 Pro, Neo 8</td></tr>
-<tr><th align="left">OPlus-6.18 · <code>6.18.*-android17-*</code> (<a href="#oneplus-16-testers-wanted">testers wanted</a>)</th></tr>
-<tr><td>OnePlus 16</td></tr>
+<tr><td><h3>OPlus-5.10 · <code>5.10.*-android12-*</code></h3>OnePlus 10 Pro, 10T, 11R, 10R, Ace, Ace Pro, Ace Racing, Ace 2, Ace 2V, Nord 3, Pad (2023), Pad Go<br>OPPO Find X5 Pro, Find X5 Pro (Dimensity), Find N2, Find N2 Flip, Reno 8 Pro+, Reno 9 Pro, Reno 9 Pro+, Reno 10 Pro (PHV110), Reno 10 Pro+, Reno 11 Pro (PJJ110), Pad 2</td></tr>
+<tr><td><h3>OPlus-5.15 · <code>5.15.*-android13-*</code></h3>OnePlus 11, 12R, Ace 2 Pro, Ace 3, Open, Nord CE4<br>OPPO Find N3, Find X6 Pro, K12, K12 Plus, PLL110</td></tr>
+<tr><td><h3>OPlus-6.1 · <code>6.1.*-android14-*</code> (Snapdragon)</h3>OnePlus 12, 13R, Ace 3 Pro, Ace 3V, Ace 5, Nord 4, Nord 5, Nord CE6, Pad Pro, Pad 2, Turbo 6V<br>OPPO Find X7 Ultra, K12s, K13 5G, Pad 3 Pro<br>Realme GT5 Pro, GT6</td></tr>
+<tr><td><h3>OPlus-6.1-MTK · <code>6.1.*-android14-*</code> (MediaTek)</h3>OnePlus Ace 5 Racing, Nord CE5, Turbo 6X (unverified), Pad (MT6897), Pad Go 2<br>OPPO Reno 16 F, K15<br>Realme 16 Pro, GT7 (RMX5061)</td></tr>
+<tr><td><h3>OPlus-6.6 · <code>6.6.*-android15-*</code></h3>OnePlus 13, 13S, 13T, Ace 5 Pro, Ace 5 Ultra, Ace 6, Turbo 6, Nord 6, Pad 2 (MT6991, unverified), Pad 2 Pro, Pad 3<br>OPPO Find N5, Find X8, Find X8 Pro, Find X8 Ultra, Find X8s, Find X8s+, Find X9s, Reno 14 Pro, Reno 15 5G, Reno 15 Pro, Reno 15c, Reno 16, Reno 16 Pro, K13 Turbo, K13 Turbo Pro, K15 Pro, K15 Pro+, Pad 4 Pro, Pad 5 (OPD2506)<br>Realme 16 Pro+, GT7 (China, RMX6688, unverified), GT7 Pro, GT7T</td></tr>
+<tr><td><h3>OPlus-6.12-GEN5 · <code>6.12.*-android16-5-*</code></h3>OnePlus 15, 15R, 15T, Ace 6T<br>OPPO Find N6, Find X9, Find X9 Pro<br>Realme GT8 Pro, Neo 8</td></tr>
+<tr><td><h3>OPlus-6.12-GEN6 · <code>6.12.*-android16-6-*</code></h3>OnePlus 15, 15R, 15T, Ace 6T, Ace 6 Ultra, Pad 3 Pro, Pad 4<br>OPPO Find N6, Find X9, Find X9 Pro, Find X9 Ultra, Find X9s Pro, Pad 5 Pro, Pad Mini<br>Realme GT8 Pro, Neo 8</td></tr>
+<tr><td><h3>OPlus-6.18 · <code>6.18.*-android17-*</code> (<a href="#oneplus-16-testers-wanted">testers wanted</a>)</h3>OnePlus 16<br></td></tr>
 </table>
 
 > [!NOTE]
