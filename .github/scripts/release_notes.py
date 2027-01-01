@@ -31,9 +31,9 @@ T = {
            "nms": "NoMount Suite, optional. One metamodule at a time",
            "susfs_mod": "SUSFS module (sidex15), optional: ksu_susfs, uname spoof at boot, settings. Install it online",
            "susfs_baka": ". On BakaSU turn off SUSFS manager in the app first, or `su` breaks",
-           "rk": "Re-Kernel module for app freezers, one per device: pick the one named like your kernel ZIP",
-           "awg": "Kernel mode for the AmneziaWG VPN app (3.1 or newer), one per device: pick the one named like your kernel ZIP",
-           "ut": "Internet from another Android phone or 4G stick over USB (RNDIS), optional module, one per device. Not needed to share this phone's own internet. This phone normally needs Android 15 or newer",
+           "rk": "Re-Kernel module for app freezers, one per kernel: pick yours",
+           "awg": "Kernel mode for the AmneziaWG VPN app (3.1 or newer), one per kernel: pick yours",
+           "ut": "Internet from another Android phone or 4G stick over USB (RNDIS), optional module, one per kernel: pick yours. Not needed to share this phone's own internet. This phone normally needs Android 15 or newer",
            "ug": "USB debugging only while on a PC: off when unplugged or on a charger, back on a PC if you had it on. Optional module, one for all devices",
            "rec": "Config, symbols and KMI report of each kernel", "sum": "SHA256 of every file", "file": "| File | What it is |"},
     "zh": {"susfs_off": "关闭", "cve": "CVE 修复", "list": "列表", "sched": "调度器",
@@ -50,9 +50,9 @@ T = {
            "nms": "NoMount Suite，可选。同一时间只能启用一个元模块",
            "susfs_mod": "SUSFS 模块（sidex15），可选：ksu_susfs、开机时伪装内核版本、SUSFS 设置。安装时请保持联网",
            "susfs_baka": "。在 BakaSU 上请先在应用中关闭 SUSFS 管理，否则 `su` 会失效",
-           "rk": "Re-Kernel 模块（用于应用冻结工具），每个机型一个：选择与内核 ZIP 机型同名的那个",
-           "awg": "AmneziaWG VPN 应用（3.1 或更新版本）的内核模式，每个机型一个：选择与内核 ZIP 机型同名的那个",
-           "ut": "通过 USB 使用其他安卓手机或 4G 网卡的网络（RNDIS），可选模块，每个机型一个。共享本机网络不需要它。本机一般需要 Android 15 或更高版本",
+           "rk": "Re-Kernel 模块（用于应用冻结工具），每个内核一个：请选择你的内核",
+           "awg": "AmneziaWG VPN 应用（3.1 或更新版本）的内核模式，每个内核一个：请选择你的内核",
+           "ut": "通过 USB 使用其他安卓手机或 4G 网卡的网络（RNDIS），可选模块，每个内核一个：请选择你的内核。共享本机网络不需要它。本机一般需要 Android 15 或更高版本",
            "ug": "仅在连接电脑时开启 USB 调试：拔线或接充电器时关闭，接回电脑后若原先开启则自动恢复。可选模块，所有机型通用",
            "rec": "每个内核的配置、导出符号与 KMI 报告", "sum": "所有文件的 SHA256", "file": "| 文件 | 说明 |"},
 }
@@ -293,17 +293,17 @@ def notes():
     if note:
         zh += ["### 🔁 同固件内核", "", "见上方英文表格：表中内核的 `uname -r` 与原厂固件一致，Play Integrity 保持通过。", ""]
     zh += op16("zh", bare, by) + ["### 🧰 其他文件", "", "<!--OTHER_FILES_ZH-->", "", "### 🔧 构建", ""] + build_rows("zh", ver) + ["", STAR["zh"], "", "</details>", ""]
-    out += zh
-
-    if cl:
-        out += ["## 📝 What changed", "", open(cl, encoding="utf-8").read().strip(), ""]
-    if note:
-        out += [note, ""]
-    out += ["## 🧰 Other files", "", "<!--OTHER_FILES-->", ""]
+    # GitHub's releases page cuts the notes at 10000 characters: everything to download comes before that.
     out += ["## 📦 Downloads", "", "<details>", "<summary>Pick your device</summary>", "",
             "**Feature key:** " + " · ".join(i for _, i in ICONS if i in used), "",
             ("| Model | KMI | Your `uname -r` | Features |" if KMI else "| Model | Kernel Version | Must match your `uname -r` | Features |"), "|---|---|---|---|"] + rows + ["", "</details>", ""]
     out += op16("en", bare, by)
+    out += ["## 🧰 Other files", "", "<!--OTHER_FILES-->", ""]
+    if cl:
+        out += ["## 📝 What changed", "", open(cl, encoding="utf-8").read().strip(), ""]
+    if note:
+        out += [note, ""]
+    out += zh
     out += ["## 🔧 Build", ""] + build_rows("en", ver) + [""]
     out += ["Credits and full docs: [README](%s#readme)." % BASE, "", STAR["en"]]
     return "\n".join(out) + "\n"
@@ -329,6 +329,14 @@ TC = {
            "own": "要更换管理器，请先刷入该管理器所在行中你内核的 ZIP，再安装其应用。不要让管理器自动更新到超出本内核的版本。",
            "see": "spoofed 为使用随机包名的同一应用，二选一安装。其他文件与构建信息见 **Other files** 与 **Build** 表格。"},
 }
+
+
+def by_kernel(name):
+    return [int(x) for x in re.findall(r"\d+", name)], name
+
+
+def short(model):
+    return model.replace("OPlus-", "")
 
 
 def split_bare(devs, by):
@@ -381,6 +389,18 @@ def kernel_rows(kernels, bare, by):
     return rows
 
 
+def inside(lang, kernels, bare, by, susfs):
+    """What is built into the kernels, and into which of them when not all have it."""
+    zh = lang == "zh"
+    feats = [(short(k["model"]), features(by.get(k["model"]) or {}, susfs)) for k in kernels]
+    names = dict(ICONS, **({"controllers": "🎮 游戏手柄", "big_iso": "💿 大型 ISO 启动"} if zh else {}))
+    have = {key: [m for m, f in feats if f[key]] for key in names}
+    shared = [names[key] for key in names if len(have[key]) == len(feats)]
+    some = [("%s（%s）" if zh else "%s (%s)") % (names[key], ("、" if zh else ", ").join(have[key])) for key in names if 0 < len(have[key]) < len(feats)]
+    every = ("**所有内核均包含%s：** " if zh else "**In every kernel%s:** ") % (("（一加 16 除外）" if zh else " except the OnePlus 16") if bare else "")
+    return [every + " · ".join(shared), ""] + ([("**部分内核包含：** " if zh else "**Only in some:** ") + " · ".join(some), ""] if some else [])
+
+
 def app_cell(m):
     a = m["apks"]
     if not a:
@@ -395,7 +415,7 @@ def mgr_rows(kernels, bare, by, devs, mgrs):
     have = {(d["model"], d["tag"]): d["zip"] for d in devs + bare}
     zip_of = lambda model, m, text: "[%s](%s/%s.zip)" % (text, DL, have[(model, m["tag"])]) if (model, m["tag"]) in have else ""
     root, susfs = op16_models(bare, by)
-    cols = [k["model"].replace("OPlus-", "") for k in kernels] + ([(root or susfs).replace("OPlus-", "").replace("-SUSFS", "") + "<br>OnePlus 16, not confirmed"] if bare else [])
+    cols = [short(k["model"]) for k in kernels] + ([short(root or susfs).replace("-SUSFS", "") + "<br>OnePlus 16, not confirmed"] if bare else [])
     rows = ["| Root manager / 管理器 | App / 应用 | " + " | ".join(cols) + " |", "|" + "---|" * (len(cols) + 2)]
     for m in mgrs:
         cells = [zip_of(k["model"], m, "ZIP") or "–" for k in kernels]
@@ -440,7 +460,7 @@ def combined_notes():
         sys.exit("no AK3 zips for the managers in RN_COMBINED besides the test kernels")
     susfs = E("SUSFS_VER") or E("RN_SUSFS_PER")
     kernels, seen = [], set()
-    for d in sorted(devs, key=lambda d: ([int(x) for x in re.findall(r"\d+", d["model"] + "_" + d["kv"])], d["model"])):
+    for d in sorted(devs, key=lambda d: by_kernel(d["model"])):
         if d["model"] not in seen:
             seen.add(d["model"]); kernels.append(d)
     built = [by[k["model"]] for k in kernels if k["model"] in by]
@@ -461,11 +481,11 @@ def combined_notes():
     out += ["## 📦 Downloads", ""] + mgr_rows(kernels, bare, by, devs, mgrs) + [""] + op16("en", bare, by)
     if any(len(m["apks"]) > 1 for m in mgrs):
         out += [TC["en"]["spoof"], ""]
-    out += ["## 📱 Which kernel?", ""] + kernel_rows(kernels, bare, by) + ["", "## 🧰 Other files", "", "<!--OTHER_FILES-->", ""]
+    out += ["## 📱 Which kernel?", ""] + kernel_rows(kernels, bare, by) + [""] + inside("en", kernels, bare, by, susfs) + ["## 🧰 Other files", "", "<!--OTHER_FILES-->", ""]
     cl = E("RN_CHANGELOG")
     if cl and os.path.exists(cl) and os.path.getsize(cl):
         out += ["## 📝 What changed", "", open(cl, encoding="utf-8").read().strip(), ""]
-    out += ["<details>", "<summary><b>简体中文</b></summary>", ""] + head("zh", readme_zh) + [REPORT["zh"], "", TC["zh"]["own"], "", TC["zh"]["see"], ""]
+    out += ["<details>", "<summary><b>简体中文</b></summary>", ""] + head("zh", readme_zh) + [REPORT["zh"], "", TC["zh"]["own"], ""] + inside("zh", kernels, bare, by, susfs) + [TC["zh"]["see"], ""]
     out += op16("zh", bare, by) + [STAR["zh"], "", "</details>", ""]
     out += ["## 🔧 Build", ""] + combined_build_rows("en", mgrs) + ["", STAR["en"]]
     return "\n".join(out) + "\n"
@@ -496,12 +516,6 @@ def file_rows(lang):
         url = "%s/%s" % (DL, sa) if on(E("SUSFS_MOD_MIRRORED")) else E("SUSFS_MOD_URL")
         baka = "BakaSU" in E("RN_ROOT_NAME")
         rows.append("| [%s](%s) | %s |" % (sa, url, t["susfs_mod"] + (t["susfs_baka"] if baka else "")))
-    if glob.glob(ART + "/ReKernel_*.zip"):
-        rows.append("| `ReKernel_<device>_….zip` | %s |" % t["rk"])
-    if glob.glob(ART + "/AmneziaWG_*.zip"):
-        rows.append("| `AmneziaWG_<device>_….zip` | %s |" % t["awg"])
-    if glob.glob(ART + "/UsbTether_*.zip"):
-        rows.append("| `UsbTether_<device>_….zip` | %s |" % t["ut"])
     for f in glob.glob(ART + "/UsbAdbGate_*.zip"):
         z = os.path.basename(f)
         rows.append("| [%s](%s/%s) | %s |" % (z, DL, z, t["ug"]))
@@ -509,6 +523,12 @@ def file_rows(lang):
         rows.append("| `00_BUILD_RECORDS.zip` | %s |" % t["rec"])
     if os.path.exists("00_CHECKSUMS.txt"):
         rows.append("| `00_CHECKSUMS.txt` | %s |" % t["sum"])
+    # Long rows, so last: a cut on the releases page then only hits these.
+    for what, key, files in (("Re-Kernel", "rk", glob.glob(ART + "/ReKernel_*.zip")), ("AmneziaWG", "awg", glob.glob(ART + "/AmneziaWG_*.zip")),
+                             ("USB internet", "ut", glob.glob(ART + "/UsbTether_*.zip"))):
+        if files:
+            names = sorted((os.path.basename(f) for f in files), key=lambda z: by_kernel(z.split("_")[1]))
+            rows.append("| **%s:** %s | %s |" % (what, " · ".join("[%s](%s/%s)" % (short(z.split("_")[1]), DL, z) for z in names), t[key]))
     return "\n".join(rows)
 
 

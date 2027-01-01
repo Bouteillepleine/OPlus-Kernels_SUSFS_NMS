@@ -19,6 +19,8 @@ MGRS = [("ksun", "KSUN", "KernelSU Next", 33767), ("ksu", "KSU", "KernelSU", 327
 CONFIGS = [json.load(open(f, encoding="utf-8")) for f in sorted(glob.glob(REPO + "/configs/*.json"))]
 for c in CONFIGS:
     c["unicode"] = False
+    c["controllers"] = c["model"] == "OPlus-5.10"
+MODULES = {"Re-Kernel": "ReKernel", "AmneziaWG": "AmneziaWG", "USB internet": "UsbTether"}
 STOCK_BOOT = "OP16_PYB110_17.0.2.301_CN01_stock_boot.img"
 fails = []
 
@@ -53,6 +55,9 @@ def workspace(mgrs, apks):
                 open(f"{w}/downloaded-artifacts/boot_{c['model']}_{tag}_{ver}.img", "w").close()
     open(f"{w}/downloaded-artifacts/{STOCK_BOOT}", "w").close()
     open(f"{w}/downloaded-artifacts/UsbAdbGate_v1.zip", "w").close()
+    for c in [c for c in CONFIGS if not c.get("bare")]:
+        for m in MODULES.values():
+            open(f"{w}/downloaded-artifacts/{m}_{c['model']}_{c['android_version']}-{c['kernel_version']}.zip", "w").close()
     for a in apks:
         open(f"{w}/managers/{a}", "w").close()
     for f in ("00_CHECKSUMS.txt", "00_BUILD_RECORDS.zip"):
@@ -123,6 +128,10 @@ def links(text, w, label):
     check(not dead, f"{label}: every link is an attached file" + (f", dead {dead}" if dead else ""))
     # Release pages have no heading anchors, and old Actions runs get deleted.
     check("[UsbAdbGate_v1.zip](" in text, f"{label}: the USB debugging module is listed")
+    want = {(c["model"][6:], c["model"]) for c in CONFIGS if not c.get("bare")}
+    for what, m in MODULES.items():
+        row = next((line for line in text.splitlines() if line.startswith(f"| **{what}:**")), "")
+        check(set(re.findall(rf"\[([^]]+)\]\([^)]+/{m}_([^_)]+)_[^)]*\.zip\)", row)) == want, f"{label}: {what} has a link for each kernel")
     check("](#" not in text and "/actions/runs/" not in text, f"{label}: no jump or run links")
     check(text.count(f"/commit/{'c' * 40})") == (1 if label == "combined" else 2), f"{label}: links the built commit")
 
@@ -134,6 +143,7 @@ t = notes(w, {"RN_COMBINED": json.dumps([{"name": n, "tag": g, "ref": "main", "s
               "RN_ROOT_NAME": "x"})
 every_device(t, "combined")
 every_zip(t, MGRS, "combined")
+check("🎮 Controllers (5.10)" in t and "🎮 游戏手柄（5.10）" in t and t.count("💻 Droidspaces") == 2 and "VPNHide" not in t, "combined: what is built in is named, and only that")
 links(t, w, "combined")
 check("build 40980, older than the kernel's 40990" in t and "build 35341, older than the kernel's 35348" in t, "combined: an older app carries a notice")
 check("build 33767" not in t and "build 32767" not in t, "combined: a matching app carries none")
@@ -156,6 +166,16 @@ check("## 📝 What changed\n\n- one" in t, "combined: the changelog is in the n
 size = t.index("## 📱 Which kernel?")
 check(size < 9950 and t.rindex(".zip)", 0, t.index("## 🧰")) < size and t.index("**OnePlus 16: nobody") < size,
       f"combined: every download fits the releases page ({size} of 10000 characters)")
+shutil.rmtree(w)
+
+# One manager's notes: everything but the modules with a file per kernel comes before that cut too.
+w = workspace(MGRS[:1], ["KernelSU_Next_v3.3.0-73-g637c18ba_33767-release.apk", "KernelSU_Next_v3.3.0-73-g637c18ba-spoofed_33767-release.apk"])
+open(w + "/changelog.md", "w").write("- one\n")
+t = notes(w, {"RN_ROOT_NAME": "KernelSU Next", "RN_KSU_REF": "main", "RN_KSU_RESOLVED_HASH": "a" * 40, "RN_MGR_RELEASES": "https://x", "NEW_TAG": "nm1.36.14-r1",
+              "GITHUB_REPOSITORY": "Bouteillepleine/OPlus-Kernels_SUSFS_NMS", "RN_CHANGELOG": w + "/changelog.md", "MOD_ASSET": "00_NoMount-Module-v1.3.222.zip",
+              "MOD_MIRRORED": "true", "SUSFS_MOD_ASSET": "ksu_module_susfs_2.4.0.zip", "SUSFS_MOD_MIRRORED": "true"})
+size = t.index("| **Re-Kernel:**")
+check(size < 9950 and max(t.rindex("/AK3_"), t.rindex(".apk)", 0, t.index("<summary><b>简")), t.index("UsbAdbGate_v1.zip)")) < size, f"one manager: every kernel and app fits the releases page ({size} of 10000 characters)")
 shutil.rmtree(w)
 
 # What changed: this build against the last release, with gh faked and both states in a git repo.
