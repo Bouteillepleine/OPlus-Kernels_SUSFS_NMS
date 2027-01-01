@@ -43,8 +43,6 @@ export SUSFS_KERNEL_BRANCH="${SUSFS_KERNEL_BRANCH:-gki-${ANDROID_VER}-${KERNEL_V
 export ANDROID_VER_LOCAL="$ANDROID_VER" KERNEL_VER_LOCAL="$KERNEL_VER" \
        SUSFS_KERNEL_BRANCH_LOCAL="$SUSFS_KERNEL_BRANCH"
 export OP_SPOOF_UNAME="${OP_SPOOF_UNAME:-true}"
-# sukisu_sepolicy_len is tiann/KernelSU#4148, which the enable patch expects.
-bash "$SCRIPTS_DIR/patch_manager.sh" "$KSU_FOLDER" sukisu_context_check_susfs sukisu_sepolicy_len
 bash "$FIXER"
 
 # Driver side, and it has to land before the tree side's verify: that restores
