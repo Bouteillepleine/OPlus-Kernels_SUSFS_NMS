@@ -25,6 +25,8 @@
 |---|---|
 | 1. 在[内核](#内核)中找到你的机型并核对 `uname -r`<br>2. 打开[最新 Release](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/releases/latest)<br>3. 下载同一 root 管理器的 ZIP 与应用 | 1. 将原厂 `boot.img` 与 `uname -a` 保存到电脑，每次 OTA 后重新保存<br>2. 用 [Kernel Flasher](https://github.com/fatalcoder524/KernelFlasher/releases) 刷入 ZIP<br>3. 安装管理器应用<br>4. 重启，打开管理器，再重启一次 |
 
+国行一加，系统是 ColorOS 17？[请先检查 fastboot](#coloros17-fastboot)。
+
 手机无法启动？不要同意清除数据，请先用备份执行 `fastboot flash boot boot.img`。
 
 运行良好？欢迎给本仓库点个 ⭐ Star，让更多人能找到它们。谢谢！
@@ -69,6 +71,26 @@
 - `OPlus-5.15`：F6 Pro、Pad C1
 - `OPlus-6.6`：F7、F7 Ultra、F8 Pro、X8、X8s、M7 5G、M8 5G、M8 Power 5G、C85x 5G
 - `OPlus-6.12-GEN6`：F8 Ultra、F9 Pro、F9 Ultra
+
+</details>
+
+<a id="coloros17-fastboot"></a>
+
+<details>
+<summary><b>Bootloader 未经批准的 ColorOS 17 国行机型</b></summary>
+
+ColorOS 17 会阻止国行机型进入 fastboot，除非 Bootloader 是经一加官方批准解锁的。刷入国际版、欧版或印度版固件也一样。非国行机型不受影响。
+
+受影响机型：一加 11、12、13、13T、Ace 3、Ace 3V、Ace 3 Pro、Ace 5、Ace 5 Pro、平板 Pro、平板 2 Pro。
+
+没有 fastboot，内核无法启动时就无法刷回原厂 `boot.img`。刷入内核前：
+
+1. **检查：** 执行 `adb reboot bootloader`。停留在 fastboot 界面则无需处理；手机自动重启则继续。
+2. **获取旧版 Bootloader：** 按系统设置中显示的型号，从其最后一版 ColorOS 16 或 OxygenOS 16 固件中提取 `abl.img`，方法见[指南](https://github.com/yashaswee-exe/AndroidGuides/wiki/Fixing-bootloader-on-ColorOS17)。其他型号的 `abl` 可能导致变砖。
+3. **刷入：** 依次执行 `adb reboot fastboot`、`fastboot flash abl abl.img`、`fastboot reboot`。
+4. **再次检查：** 重复第 1 步，然后刷入内核。
+
+只需刷入 `abl`，不需要 `engineering_cdt`。每次系统更新后都要重做。国行 Ace 5 竞速版和一加平板（OPD2407）同样受限，但此方法对它们无效。
 
 </details>
 
