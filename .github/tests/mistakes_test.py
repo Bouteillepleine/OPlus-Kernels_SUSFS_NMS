@@ -163,6 +163,7 @@ MISTAKES = {
     "a release with only OnePlus 16 kernels": sub(W + "release.yml", "any(.bare | not)", "any"),
     "a ZIP of another root manager": sub(S + "release_notes.py", 'have[(model, m["tag"])]', 'have[(model, mgrs[0]["tag"])]'),
     "a root manager without its app": sub(S + "release_notes.py", 'm["ver"], app_cell(m)', 'm["ver"], app_cell(dict(m, apks=[]))'),
+    "another stock boot.img than in the guides": sub(S + "op16_boot.sh", "17.0.2.301", "17.0.2.303"),
     "SUSFS test kernel called root only": sub(S + "release_notes.py", '.get("susfs") == "off"', '.get("susfs") != "x"'),
     "SukiSU app only from GitHub": sub(S + "fetch_manager_sukisu.sh", '  family="$(grep', '  [ -n "$tags" ] || return 1\n  family="$(grep'),
     "half an app blocks the next host": sub(S + "fetch_manager_sukisu.sh", " --clobber", ""),

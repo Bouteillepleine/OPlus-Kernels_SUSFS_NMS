@@ -94,7 +94,7 @@ def every_device(text, label):
     check(not missing, f"{label}: every covered phone is named" + (f", missing {missing}" if missing else ""))
     row = rows.get("OPlus-6.18", "")
     check("OnePlus 16" in row and "not confirmed yet" in row and OP16_UNAME in row, f"{label}: the OnePlus 16 is in the table, as not confirmed")
-    check("nobody has confirmed yet that these kernels start on a phone" in text and "PYB110 on 17.0.2.301 or 302" in text and "never flash 301" in text
+    check("nobody has confirmed yet that these kernels start on a phone" in text and "PYB110 on 17.0.2.301 or 302" in text and "never go back to 301" in text
           and "Start with the root only ZIP" in text and "/docs/oneplus16.md)" in text and f"/{STOCK_BOOT})" in text, f"{label}: and has its warning, guide and stock boot.img")
     check("一加 16：尚无人确认" in text and "/docs/oneplus16_zh.md)" in text, f"{label}: in Chinese too")
 
@@ -300,6 +300,12 @@ check(not re.search("BORE|ADIOS|play-integrity", t), "notes: features that are o
 t = notes(w, dict(one, SUSFS_VER="", RN_SUSFS_PER="5.10: v2.4.1 · 6.6: v2.4.0"))
 check("| SUSFS | 5.10: v2.4.1 · 6.6: v2.4.0 |" in t, "notes: SUSFS versions that differ are listed")
 shutil.rmtree(w)
+
+# The OnePlus 16 guides are written by hand: same kernel name and boot image as the release.
+stock = re.search(r"OP16_\S+?\.img", open(REPO + "/.github/scripts/op16_boot.sh", encoding="utf-8").read())[0]
+for f in ("oneplus16.md", "oneplus16_zh.md"):
+    guide = open(f"{REPO}/docs/{f}", encoding="utf-8").read()
+    check(OP16_UNAME in guide and set(re.findall(r"OP16_\S+?\.img", guide)) == {stock}, f"docs/{f}: the kernel name and stock boot.img of the release")
 
 # Only one of the two OnePlus 16 kernels picked.
 for gone, want, wrong in (("OPlus-6.18", "the stock kernel with root and SUSFS. Once", "Root only"), ("OPlus-6.18-SUSFS", "the stock kernel with root. Once", "OPlus-6.18-SUSFS")):

@@ -11,18 +11,18 @@
 - 需要已解锁的 Bootloader 和装有 fastboot 的电脑。
 - 请先备份数据和自己的 `boot.img`。
 - 曾用 AERA、Magisk 或 KernelSU LKM 获取 root？请先刷入你固件的原厂 `init_boot`。
-- 升级到 302 后切勿刷入 301 或更早版本。使用 gbl-root-hawi 时请停留在 301。
+- 升级到 302 后切勿降级到 301 或更早的系统。使用 gbl-root-hawi 时请停留在 301。
 
 ## 文件
 
-全部位于[最新 Release](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/releases/latest)。
+请从列有一加 16 的最新 [Release](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/releases) 下载。
 
 | 文件 | 说明 |
 |---|---|
 | `AK3_OPlus-6.18_<管理器>_….zip` | 仅 root，用 Kernel Flasher 刷入。**请先刷这个** |
 | `AK3_OPlus-6.18-SUSFS_<管理器>_….zip` | root 与 SUSFS（不含 SUS_MAP 与 OPEN_REDIRECT），仅 root 版能启动后再刷 |
 | `boot_…_<管理器>_….img` | 相同内核的 boot.img：`fastboot flash boot <文件>` |
-| `OP16_PYB110_17.0.2.301_CN01_stock_boot.img` | 原厂内核，用于恢复 |
+| `OP16_PYB110_17.0.2.301_CN01_stock_boot.img` | 原厂内核，用于恢复。301 与 302 的该文件完全相同，两个版本均可刷入 |
 
 ## 卡在开机画面？
 

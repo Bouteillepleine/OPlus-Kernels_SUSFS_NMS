@@ -62,10 +62,10 @@ T = {
 STOCK_BOOT = E("OP16_STOCK_BOOT")
 OP16 = {
     "en": ("**OnePlus 16: nobody has confirmed yet that these kernels start on a phone.** Only for the Chinese PYB110 on 17.0.2.301 or 302. "
-           "It's the stock kernel with %s. %sOnce on 302, never flash 301. "
+           "It's the stock kernel with %s. %sOnce on 302, never go back to 301 firmware. "
            "[Read the guide first](%s) · [stock boot.img](%s)",
            {"root": "root", "susfs": "root and SUSFS", "both": "root, or root and SUSFS"}, "Start with the root only ZIP. ", "docs/oneplus16.md"),
-    "zh": ("**一加 16：尚无人确认这些内核能在手机上启动。** 仅适用于国行 PYB110，系统 17.0.2.301 或 302。原厂内核加%s。%s升级到 302 后切勿刷回 301。"
+    "zh": ("**一加 16：尚无人确认这些内核能在手机上启动。** 仅适用于国行 PYB110，系统 17.0.2.301 或 302。原厂内核加%s。%s升级到 302 后切勿降级到 301。"
            "[请先阅读指南](%s) · [原厂 boot.img](%s)",
            {"root": " root", "susfs": " root 与 SUSFS", "both": " root，或加 root 与 SUSFS"}, "请先刷仅 root 的 ZIP。", "docs/oneplus16_zh.md"),
 }
@@ -461,13 +461,13 @@ def combined_notes():
     out += ["## 📦 Downloads", ""] + mgr_rows(kernels, bare, by, devs, mgrs) + [""] + op16("en", bare, by)
     if any(len(m["apks"]) > 1 for m in mgrs):
         out += [TC["en"]["spoof"], ""]
-    out += ["## 📱 Which kernel?", ""] + kernel_rows(kernels, bare, by) + [""]
+    out += ["## 📱 Which kernel?", ""] + kernel_rows(kernels, bare, by) + ["", "## 🧰 Other files", "", "<!--OTHER_FILES-->", ""]
     cl = E("RN_CHANGELOG")
     if cl and os.path.exists(cl) and os.path.getsize(cl):
         out += ["## 📝 What changed", "", open(cl, encoding="utf-8").read().strip(), ""]
     out += ["<details>", "<summary><b>简体中文</b></summary>", ""] + head("zh", readme_zh) + [REPORT["zh"], "", TC["zh"]["own"], "", TC["zh"]["see"], ""]
     out += op16("zh", bare, by) + [STAR["zh"], "", "</details>", ""]
-    out += ["## 🧰 Other files", "", "<!--OTHER_FILES-->", "", "## 🔧 Build", ""] + combined_build_rows("en", mgrs) + ["", STAR["en"]]
+    out += ["## 🔧 Build", ""] + combined_build_rows("en", mgrs) + ["", STAR["en"]]
     return "\n".join(out) + "\n"
 
 
