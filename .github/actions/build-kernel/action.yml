@@ -240,6 +240,7 @@ runs:
         controllers="$OP_CONTROLLERS"
         big_iso="$OP_BIG_ISO"
         ntfs="$OP_NTFS"
+        kpm="${OP_KPM:-}"
         blacklist_modules="$OP_BLACKLIST_MODULES"
         optimize='${{ inputs.optimize_level }}'
         mlgo='${{ inputs.enable_mlgo }}'
@@ -400,6 +401,11 @@ runs:
           errors+=("Input 'ntfs' cannot be empty")
         elif [[ "$ntfs" != "true" && "$ntfs" != "false" ]]; then
           errors+=("Input 'ntfs' contains invalid characters. Allowed: 'true' or 'false'. Got: '$ntfs'")
+        fi
+
+        # The OnePlus 16 test kernels have no such setting.
+        if [[ "$kpm" != "true" && "$kpm" != "false" && "${OP_BARE:-}" != "true" ]]; then
+          errors+=("Input 'kpm' must be 'true' or 'false'. Got: '$kpm'")
         fi
         
         case "$optimize" in
@@ -790,6 +796,7 @@ runs:
         # restore then reports a hit, misses ~100% of it, and saves over the bucket the
         # other variant restores next. Both variants pay a full cold build, forever.
         # ktimestamp/kcompiler are excluded on purpose -- they only reach compile.h, one object.
+        # kpm is added to the finished kernel, so it changes no object.
         # The KSU sha is excluded too: it moves almost daily, and ccache already keys
         # each object on its own inputs, so a new commit only recompiles what it touched.
         # susfs_ref arrives as the run's resolved commit; key it as auto so a pin bump keeps the cache.
@@ -802,7 +809,7 @@ runs:
         fi
         # Only mixed in when on, so the normal key stays as it is.
         if [ "$FP_VPNHIDE" = true ]; then FP_PATCHES="$FP_PATCHES+vpnhide"; fi
-        cfg="$(jq -Sc 'del(.ktimestamp, .kcompiler, .stock_release)' <<<"$FP_CONFIG")"
+        cfg="$(jq -Sc 'del(.ktimestamp, .kcompiler, .stock_release, .kpm)' <<<"$FP_CONFIG")"
         fp="$(printf '%s\0' \
           "$FP_OPT" "$FP_MLGO" "$FP_AFDO" "$FP_ADIOS" "$FP_BORE" "$FP_BORE_ON" \
           "$FP_SUSFS" "$FP_NOMOUNT" "$FP_PATCHES" "$cfg" \
@@ -2577,6 +2584,15 @@ runs:
         cd "$COMMON_KERNEL_FOLDER"
         patch -p1 -F0 --no-backup-if-mismatch < "$GITHUB_WORKSPACE/patches/6.1/mtk_workqueue_hook.patch"
 
+    # kptools cannot patch some 6.1 kernels for KPM without it.
+    - name: Mark the end of the symbol markers on 6.1
+      if: ${{ env.KERNEL_VER == '6.1' }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd "$COMMON_KERNEL_FOLDER"
+        patch -p1 -F0 --no-backup-if-mismatch < "$GITHUB_WORKSPACE/patches/6.1/kallsyms_markers_end.patch"
+
     - name: Add Tmpfs Support
       if: ${{ env.OP_BARE != 'true' }}
       shell: bash
@@ -4287,6 +4303,11 @@ runs:
         ccache -s >> $GITHUB_STEP_SUMMARY
         echo '```' >> $GITHUB_STEP_SUMMARY
 
+    - name: Add KPM
+      if: ${{ env.OP_KPM == 'true' && env.OP_BARE != 'true' }}
+      shell: bash
+      run: bash "$GITHUB_WORKSPACE/.github/scripts/kpm_patch.sh" "$COMMON_KERNEL_FOLDER/out/arch/arm64/boot/Image"
+
     - name: Collect Build Stats / Validate Image
       id: collect_stats
       shell: bash
@@ -4418,6 +4439,11 @@ runs:
         # The installer shows this name. The 6.18 one starts from another text.
         sed -i "s/OnePlus Universal Kernel/$OP_MODEL Kernel/; s/^kernel\.string=.*/kernel.string=$OP_MODEL Kernel/" anykernel.sh
         grep -qxF "kernel.string=$OP_MODEL Kernel" anykernel.sh || { echo "::error::anykernel.sh does not name this kernel"; exit 1; }
+
+        if [ "${OP_KPM:-}" = true ] && [ "${OP_BARE:-}" != true ]; then
+          grep -aq KP2026 Image || { echo "::error::this kernel has no KPM"; exit 1; }
+          bash "$GITHUB_WORKSPACE/.github/scripts/kpm_installer.sh" anykernel.sh
+        fi
         
         
         ZIP_MODEL=$(echo "$OP_MODEL" | sed 's/-[0-9]\+\.[0-9]\+\.[0-9]\+$//')
@@ -4494,6 +4520,7 @@ runs:
           echo "Game controllers: ${{ env.OP_CONTROLLERS }}"
           echo "Big ISO boot: ${{ env.OP_BIG_ISO }}"
           echo "NTFS: ${{ env.OP_NTFS }}"
+          echo "KPM: ${{ env.OP_KPM || 'false' }}"
           echo "Droidspaces: ${{ env.OP_DS }}"
           echo ""
           echo "=== KMI check ==="
@@ -4579,6 +4606,7 @@ runs:
           echo "| **Game controllers** | ${{ env.OP_CONTROLLERS }} |"
           echo "| **Big ISO boot** | ${{ env.OP_BIG_ISO }} |"
           echo "| **NTFS** | ${{ env.OP_NTFS }} |"
+          echo "| **KPM** | ${{ env.OP_KPM || 'false' }} |"
           echo "| **Droidspaces** | ${{ env.OP_DS }} |"
           
           echo ""

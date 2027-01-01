@@ -1,0 +1,11 @@
+{
+  "core": {
+    "ref": "0.13.16",
+    "sha": "9cbd4279f5e57bcec7911296e13d95d3a45e0749"
+  },
+  "module": {
+    "tag": "v0.0.10",
+    "asset": "KPatch-Next-Module-EXP-v0.0.10.zip",
+    "sha256": "171fb94580f1ff89209c3303f65f455e32e8877a4b5854a117e5384dd4a5baac"
+  }
+}

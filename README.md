@@ -41,7 +41,7 @@ Works well? A ⭐ star on this repo helps other people find these kernels. Thank
 - 🚀 **Speed:** BORE, ADIOS, BBRv3, OnePlus's own speed profile, AutoFDO, quicker memory cleanup
 - 📦 **Apps:** Droidspaces, NTSync, WireGuard
 - ✅ **Checked:** every kernel is compared with the stock drivers before release
-- ⚙️ **Optional:** game controllers, big ISO boot, NTFS drives, USB internet and serial adapters, AmneziaWG, Re-Kernel, VPNHide, USB debugging only on a PC: [how to get them](#options)
+- ⚙️ **Optional:** game controllers, big ISO boot, NTFS drives, KPM modules, USB internet and serial adapters, AmneziaWG, Re-Kernel, VPNHide, USB debugging only on a PC: [how to get them](#options)
 
 Not every kernel has all of it: [full table](docs/features.md). The OnePlus 16 kernel is the stock one with root, or root and SUSFS.
 
@@ -121,8 +121,9 @@ These are off in our releases. Turn on what you want when you build.
 | [Game controllers](docs/features.md#game-controllers) | Rumble, Logitech wheels, Switch 2 controllers | `"controllers": true` |
 | [Big ISO boot](docs/features.md#big-iso) | Start a PC from ISO files over 2.36 GB | `"big_iso": true` |
 | [NTFS drives](docs/features.md#ntfs) | Read and write Windows drives as root, not on 5.10 | `"ntfs": true` |
+| [KPM modules](docs/features.md#kpm) | Load kernel modules without patching the kernel on the phone | `"kpm": true` |
 
-The ones you tick are in the Run workflow form. The last three go in your kernel's file in `configs/`. The OnePlus 16 kernel supports only the USB debugging module.
+The ones you tick are in the Run workflow form. The last four go in your kernel's file in `configs/`. The OnePlus 16 kernel supports only the USB debugging module.
 
 ## Credits
 
@@ -132,7 +133,7 @@ The ones you tick are in the Run workflow form. The last three go in your kernel
 - **Root:** [KernelSU](https://github.com/tiann/KernelSU) (tiann), [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next), [SukiSU Nova](https://github.com/SukiSU-Nova/SukiSU-Nova), [BakaSU](https://github.com/Baka-SU/BakaSU), [FinaSU](https://github.com/LyraVoid/FinaSU) and their developers
 - **Hiding:** [SUSFS](https://gitlab.com/simonpunk/susfs4ksu) (simonpunk) · [SUSFS module](https://github.com/sidex15/susfs4ksu-module) (sidex15) · [NoMount Suite](https://github.com/Bouteillepleine/NoMount-Suite) and contributors, built on [maxsteeel/nomount](https://github.com/maxsteeel/nomount) · [VPNHide Next](https://github.com/soranerai/vpnhide_next) and its [kernel backend](https://github.com/soranerai/vpnhide_next_backend) (soranerai), built on [VPNHide](https://github.com/okhsunrog/vpnhide) (okhsunrog)
 - **Speed:** [BORE](https://github.com/firelzrd/bore-scheduler) and [ADIOS](https://github.com/firelzrd/adios) (Masahito Suzuki, firelzrd) · [BBRv3](https://github.com/google/bbr/tree/v3) (Google's BBR team: Neal Cardwell, Yuchung Cheng and others; backport by fatalcoder524) · patches by [Sultan Alsawaf](https://github.com/kerneltoast), [Panchajanya1999](https://github.com/Panchajanya1999), [ztc1997](https://github.com/ztc1997), Arjan van de Ven and others
-- **Features:** [NTSync](https://docs.kernel.org/userspace-api/ntsync.html) (Elizabeth Figura, CodeWeavers; Android backport by [luigimak](https://github.com/luigimak)) · [Droidspaces](https://github.com/ravindu644/Droidspaces-OSS) (Ravindu Deshan, ravindu644; SYSVIPC patches by [nullptr-t-oss](https://github.com/nullptr-t-oss) and [lateautumn233](https://github.com/lateautumn233)) · [Baseband-guard](https://github.com/vc-teahouse/Baseband-guard) (vc-teahouse) · [Re-Kernel](https://github.com/Sakion-Team/Re-Kernel) (Sakion Team)
+- **Features:** [NTSync](https://docs.kernel.org/userspace-api/ntsync.html) (Elizabeth Figura, CodeWeavers; Android backport by [luigimak](https://github.com/luigimak)) · [Droidspaces](https://github.com/ravindu644/Droidspaces-OSS) (Ravindu Deshan, ravindu644; SYSVIPC patches by [nullptr-t-oss](https://github.com/nullptr-t-oss) and [lateautumn233](https://github.com/lateautumn233)) · [Baseband-guard](https://github.com/vc-teahouse/Baseband-guard) (vc-teahouse) · [Re-Kernel](https://github.com/Sakion-Team/Re-Kernel) (Sakion Team) · [KPatch-Next-EXP](https://github.com/741afb7/KPatch-Next-EXP) and [its module](https://github.com/741afb7/KPatch-Next-Module-EXP) (741afb7), based on [KPatch-Next](https://github.com/KernelSU-Next/KPatch-Next) and [its module](https://github.com/KernelSU-Next/KPatch-Next-Module) (rifsxd, KOWX712) and [KernelPatch](https://github.com/bmax121/KernelPatch) (bmax121, Admirepowered), and their contributors
 - **Building:** [OnePlusOSS](https://github.com/OnePlusOSS) (kernel source) · [WildKernels/OnePlus_KernelSU_SUSFS](https://github.com/WildKernels/OnePlus_KernelSU_SUSFS) (fatalcoder524) · [AnyKernel3](https://github.com/osm0sis/AnyKernel3) (osm0sis and contributors) · [ZyC Clang](https://github.com/ZyCromerZ/Clang) (ZyCromerZ), the base of [our Clang fork](https://github.com/Bouteillepleine/Clang) · [ccache-ECS](https://github.com/cctv18/ccache-ECS) (cctv18)
 - **Testing:** community testers and contributors
 

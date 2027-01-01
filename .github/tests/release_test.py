@@ -235,6 +235,48 @@ for apk, notice in (("BakaSU_35348_normal.apk", False), ("BakaSU_35341_normal.ap
     check(("the kernel's 35348" in t) == notice, f"BakaSU, {apk}: notice {'shown' if notice else 'not shown'}")
     shutil.rmtree(w)
 
+# The KPM module comes only with kernels that have KPM, and only as the pinned file.
+def kpm_release(on, root, served=b"module", label=""):
+    w = workspace(MGRS[2:3], [])
+    os.remove(w + "/.github")
+    os.makedirs(w + "/.github")
+    shutil.copytree(REPO + "/.github/scripts", w + "/.github/scripts")
+    pin = json.load(open(REPO + "/.github/pins-kpm.json"))["module"]
+    json.dump({"module": dict(pin, sha256=hashlib.sha256(b"module").hexdigest())}, open(w + "/.github/pins-kpm.json", "w"))
+    json.dump([dict(c, kpm=c["model"][6:] in on) for c in CONFIGS], open(w + "/downloaded-artifacts/matrix.json", "w"))
+    os.makedirs(w + "/bin")
+    if served:
+        open(w + "/served", "wb").write(served)
+    open(w + "/bin/curl", "w").write(f"""#!/bin/bash
+[[ "$*" == *"/741afb7/KPatch-Next-Module-EXP/releases/download/{pin['tag']}/{pin['asset']} "* ]] || exit 22
+while [ "$1" != -o ]; do shift; done
+cp {w}/served "$2" 2> /dev/null || exit 22
+""")
+    os.chmod(w + "/bin/curl", 0o755)
+    env = {"PATH": f"{w}/bin:{os.environ['PATH']}", "GITHUB_ENV": w + "/env", "GITHUB_SERVER_URL": "https://github.com", "GH_TOKEN": "x", "RN_SUSFS_VERSION": ""}
+    check(run(["bash", ".github/scripts/mirror_addons.sh"], env, w).returncode == 0, f"KPM, {label}: mirror_addons.sh runs")
+    got = dict(line.rstrip("\n").split("=", 1) for line in open(w + "/env"))
+    t = notes(w, dict({k: v for k, v in got.items() if k.startswith("KPM_")}, RN_ROOT_NAME=root, RN_KSU_REF="main", RN_KSU_RESOLVED_HASH="a" * 40, RN_MGR_RELEASES="https://x"))
+    rows = [line for line in t.split("\n") if line.startswith(f"- [{pin['asset']}](")]
+    attached = os.path.exists(f"{w}/downloaded-artifacts/{pin['asset']}")
+    shutil.rmtree(w)
+    return t, rows, attached, pin
+
+
+SEVEN = [c["model"][6:] for c in CONFIGS if not c.get("bare")]
+t, rows, attached, pin = kpm_release(["6.12-GEN6", "5.10"], "SukiSU Nova", label="two kernels")
+check(attached and len(rows) == 2 and all(f"/releases/download/nm1-all-r1/{pin['asset']})" in r for r in rows), "KPM, two kernels: the module is attached and linked in both languages")
+check("Only for 5.10, 6.12-GEN6, already patched for it" in rows[0] and "仅适用于已打好补丁的 5.10、6.12-GEN6" in rows[1], f"KPM, two kernels: the row names them {rows}")
+check('leave KPM on "Follow Kernel"' in rows[0] and "跟随内核" in rows[1], "KPM, two kernels: SukiSU's setting is explained")
+check("🧩 KPM" in t and "\u2014" not in "".join(rows), "KPM, two kernels: it is in the feature list")
+t, rows, attached, _ = kpm_release(SEVEN, "KernelSU Next", label="every kernel")
+check(attached and "These kernels are already patched for it" in rows[0] and "Follow Kernel" not in rows[0], "KPM, every kernel: the row says so, without SukiSU's setting")
+t, rows, attached, _ = kpm_release([], "SukiSU Nova", label="no kernel")
+check(not attached and not rows and "KPM" not in t, "KPM, no kernel: nothing about it in the release")
+for served, label in ((b"other", "another file"), (None, "no download")):
+    t, rows, attached, _ = kpm_release(["6.6"], "KernelSU", served, label)
+    check(not attached and len(rows) == 2 and f"/741afb7/KPatch-Next-Module-EXP/releases/tag/{pin['tag']})" in rows[0], f"KPM, {label}: not attached, its page is linked")
+
 # The dry run's plan: a manager with a missing kernel is left out.
 w = tempfile.mkdtemp(prefix="release-test-")
 os.makedirs(w + "/plan")

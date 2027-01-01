@@ -27,6 +27,7 @@
   "controllers": false,
   "big_iso": false,
   "ntfs": false,
+  "kpm": false,
   "blacklist_modules": "oplus_bsp_sched_ext",
   "uname": "11-o-g0b12acfd4d40",
   "ktimestamp": "Tue Nov  3 15:19:08 UTC 2026",

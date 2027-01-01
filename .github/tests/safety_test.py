@@ -2,10 +2,12 @@
 """The safety steps of a build still run. A step that is gone, never runs or may fail
 quietly leaves every other check green, so the ones that matter are listed here."""
 import glob
+import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 
 import yaml
 
@@ -57,9 +59,12 @@ STEPS = {
     "Add Nintendo Switch 2 controllers": ("${{ env.OP_CONTROLLERS == 'true' && env.OP_BARE != 'true' }}", "nintendo_switch2_android"),
     "Show big ISO images as a DVD": ("${{ env.OP_BIG_ISO == 'true' && env.OP_BARE != 'true' }}", "usb_big_iso.patch"),
     "Turn on NTFS": ("${{ env.OP_NTFS == 'true' && env.OP_BARE != 'true' }}", "buffer_read_end.patch"),
+    "Add KPM": ("${{ env.OP_KPM == 'true' && env.OP_BARE != 'true' }}", "kpm_patch.sh"),
+    "Create Kernel ZIP": (None, "grep -aq KP2026 Image || "),
     "Collect Build Stats / Validate Image": (None, "for f in switch2_probe switch2_usb_probe; do"),
     "Keep the lock debug switch off on MediaTek": ("${{ env.OP_MODEL == 'OPlus-6.1-MTK' }}", "mtk_lock_debug_off.patch"),
     "Add the workqueue hook of newer MediaTek firmware": ("${{ env.OP_MODEL == 'OPlus-6.1-MTK' }}", "mtk_workqueue_hook.patch"),
+    "Mark the end of the symbol markers on 6.1": ("${{ env.KERNEL_VER == '6.1' }}", "kallsyms_markers_end.patch"),
     "Keep files from older builds reachable": (NOT_BARE, "f2fs_old_build_names.patch"),
     "Apply Unicode Fix Patch": ("${{ env.OP_UNICODE == 'true' && env.OP_BARE != 'true' }}", "unicode_names_$p.patch"),
     "Pin KABI type strings": ("${{ env.OP_KABI_PIN != '' }}", ""),
@@ -164,6 +169,29 @@ check(len(kernels) == 7, f"{len(kernels)} kernels, 7 expected")
 for key in ("controllers", "big_iso", "ntfs"):
     unset = [c["model"] for c in every if not isinstance(c.get(key), bool)]
     check(not unset, f"every config says if {key} is on" + (f", not {unset}" if unset else ""))
+unset = [c["model"] for c in kernels if not isinstance(c.get("kpm"), bool)]
+check(not unset, "every config says if kpm is on" + (f", not {unset}" if unset else ""))
+order = [s.get("name") for s in action["runs"]["steps"]]
+check("Add KPM" in order and order.index("Add KPM") + 1 == order.index("Collect Build Stats / Validate Image") < order.index("Boot test"),
+      "a kernel gets KPM before its SHA256 and the boot test")
+check("kpm_installer.sh\" anykernel.sh" in steps.get("Create Kernel ZIP", {}).get("run", ""), "a KPM kernel gets the installer check")
+for what, image, goes_on in (("without KPM", b"MZ\0\0", True), ("with our KPM", b"MZ\0\0KP2026\0\0", True),
+                             ("patched a second time by SukiSU", b"MZ\0\0KP2026\0\0\0KP1158\0\0", False)):
+    with tempfile.TemporaryDirectory() as d:
+        os.mkdir(d + "/tools")
+        with open(d + "/tools/ak3-core.sh", "w") as f:
+            f.write('ui_print() { echo "$1"; }\nabort() { ui_print "$1"; exit 1; }\n')
+        with open(d + "/anykernel.sh", "w") as f:
+            f.write("block=boot\n\n. tools/ak3-core.sh\n\necho WRITTEN\n")
+        with open(d + "/Image", "wb") as f:
+            f.write(image)
+        made = subprocess.run(["bash", ".github/scripts/kpm_installer.sh", d + "/anykernel.sh"], capture_output=True, text=True)
+        r = subprocess.run(["sh", "anykernel.sh"], cwd=d, env={**os.environ, "AKHOME": d}, capture_output=True, text=True)
+    right = "WRITTEN" in r.stdout and r.returncode == 0 if goes_on else "WRITTEN" not in r.stdout and r.returncode == 1 and '"Follow Kernel"' in r.stdout
+    check(made.returncode == 0 and right, f"the installer {'goes on with' if goes_on else 'stops at'} a kernel {what}")
+check(".stock_release, .kpm)" in steps.get("Fingerprint cache-invalidating build flags", {}).get("run", ""), "kpm keeps the build cache")
+kpm = json.load(open(".github/pins-kpm.json", encoding="utf-8"))
+check(re.fullmatch(r"[0-9a-f]{40}", kpm["core"]["sha"]) and re.fullmatch(r"[0-9a-f]{64}", kpm["module"]["sha256"]), "KPM is pinned")
 check("using only first %d blocks" in steps.get("Collect Build Stats / Validate Image", {}).get("run", ""), "a kernel that still cuts off big ISO images fails")
 for c in kernels:
     k = c["model"].removeprefix("OPlus-")
@@ -176,7 +204,7 @@ for c in kernels:
 op16 = {c["model"]: c for c in every if c not in kernels}
 check(set(op16) == {"OPlus-6.18", "OPlus-6.18-SUSFS"}, f"test kernels: {sorted(op16)}")
 for k, c in op16.items():
-    on = [f for f in ("NMS", "ds", "bbg", "bbr", "bbr3", "ttl", "ip_set", "unicode", "ntsync", "controllers", "big_iso", "ntfs", "hmbird") if c.get(f) is not False]
+    on = [f for f in ("NMS", "ds", "bbg", "bbr", "bbr3", "ttl", "ip_set", "unicode", "ntsync", "controllers", "big_iso", "ntfs", "hmbird") if c.get(f) is not False] + (["kpm"] if c.get("kpm") else [])
     check(c.get("bare") is True and not on, f"{k}: stock kernel plus root only" + (f", not {on}" if on else ""))
     check(c.get("susfs", "on") == ("on" if k.endswith("-SUSFS") else "off"), f"{k}: SUSFS")
     check(os.path.isfile(".github/certs/" + c.get("module_certs", "")), f"{k}: stock module certs")

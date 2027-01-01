@@ -41,7 +41,7 @@
 - 🚀 **性能：** BORE、ADIOS、BBRv3、一加官方性能配置、AutoFDO、更快的内存清理
 - 📦 **应用：** Droidspaces、NTSync、WireGuard
 - ✅ **检查：** 发布前每个内核都与原厂驱动对比
-- ⚙️ **可选：** 游戏手柄、大型 ISO 启动、NTFS 磁盘、USB 网络与串口适配器、AmneziaWG、Re-Kernel、VPNHide、仅在连接电脑时开启 USB 调试：[如何开启](#可选功能)
+- ⚙️ **可选：** 游戏手柄、大型 ISO 启动、NTFS 磁盘、KPM 模块、USB 网络与串口适配器、AmneziaWG、Re-Kernel、VPNHide、仅在连接电脑时开启 USB 调试：[如何开启](#可选功能)
 
 并非每个内核都包含全部功能：[完整功能表](docs/features_zh.md)。一加 16 的内核是原厂内核加 root，或加 root 与 SUSFS。
 
@@ -121,8 +121,9 @@ Play Integrity 无法通过？设置你自己固件的内核名称：[方法](do
 | [游戏手柄](docs/features_zh.md#游戏手柄) | 手柄震动、罗技方向盘、Switch 2 手柄 | `"controllers": true` |
 | [大型 ISO 启动](docs/features_zh.md#big-iso) | 用超过 2.36 GB 的 ISO 文件启动电脑 | `"big_iso": true` |
 | [NTFS 磁盘](docs/features_zh.md#ntfs) | 以 root 读写 Windows 磁盘，5.10 不支持 | `"ntfs": true` |
+| [KPM 模块](docs/features_zh.md#kpm) | 加载内核模块，无需在手机上修补内核 | `"kpm": true` |
 
-需勾选的选项在 Run workflow 表单中，最后三项写在 `configs/` 中对应内核的文件里。一加 16 仅支持 USB 调试模块。
+需勾选的选项在 Run workflow 表单中，最后四项写在 `configs/` 中对应内核的文件里。一加 16 仅支持 USB 调试模块。
 
 ## 致谢
 
@@ -132,7 +133,7 @@ Play Integrity 无法通过？设置你自己固件的内核名称：[方法](do
 - **Root：** [KernelSU](https://github.com/tiann/KernelSU)（tiann）、[KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next)、[SukiSU Nova](https://github.com/SukiSU-Nova/SukiSU-Nova)、[BakaSU](https://github.com/Baka-SU/BakaSU)、[FinaSU](https://github.com/LyraVoid/FinaSU) 及其开发者
 - **隐藏：** [SUSFS](https://gitlab.com/simonpunk/susfs4ksu)（simonpunk）· [SUSFS 模块](https://github.com/sidex15/susfs4ksu-module)（sidex15）· [NoMount Suite](https://github.com/Bouteillepleine/NoMount-Suite) 及贡献者，基于 [maxsteeel/nomount](https://github.com/maxsteeel/nomount) · [VPNHide Next](https://github.com/soranerai/vpnhide_next) 及其[内核后端](https://github.com/soranerai/vpnhide_next_backend)（soranerai），基于 [VPNHide](https://github.com/okhsunrog/vpnhide)（okhsunrog）
 - **性能：** [BORE](https://github.com/firelzrd/bore-scheduler) 与 [ADIOS](https://github.com/firelzrd/adios)（Masahito Suzuki，firelzrd）· [BBRv3](https://github.com/google/bbr/tree/v3)（Google BBR 团队：Neal Cardwell、Yuchung Cheng 等；由 fatalcoder524 移植）· 补丁来自 [Sultan Alsawaf](https://github.com/kerneltoast)、[Panchajanya1999](https://github.com/Panchajanya1999)、[ztc1997](https://github.com/ztc1997)、Arjan van de Ven 等
-- **功能：** [NTSync](https://docs.kernel.org/userspace-api/ntsync.html)（Elizabeth Figura，CodeWeavers；Android 移植由 [luigimak](https://github.com/luigimak) 完成）· [Droidspaces](https://github.com/ravindu644/Droidspaces-OSS)（Ravindu Deshan，ravindu644；SYSVIPC 补丁由 [nullptr-t-oss](https://github.com/nullptr-t-oss) 与 [lateautumn233](https://github.com/lateautumn233) 提供）· [Baseband-guard](https://github.com/vc-teahouse/Baseband-guard)（vc-teahouse）· [Re-Kernel](https://github.com/Sakion-Team/Re-Kernel)（Sakion Team）
+- **功能：** [NTSync](https://docs.kernel.org/userspace-api/ntsync.html)（Elizabeth Figura，CodeWeavers；Android 移植由 [luigimak](https://github.com/luigimak) 完成）· [Droidspaces](https://github.com/ravindu644/Droidspaces-OSS)（Ravindu Deshan，ravindu644；SYSVIPC 补丁由 [nullptr-t-oss](https://github.com/nullptr-t-oss) 与 [lateautumn233](https://github.com/lateautumn233) 提供）· [Baseband-guard](https://github.com/vc-teahouse/Baseband-guard)（vc-teahouse）· [Re-Kernel](https://github.com/Sakion-Team/Re-Kernel)（Sakion Team）· [KPatch-Next-EXP](https://github.com/741afb7/KPatch-Next-EXP) 及[其模块](https://github.com/741afb7/KPatch-Next-Module-EXP)（741afb7），基于 [KPatch-Next](https://github.com/KernelSU-Next/KPatch-Next) 及[其模块](https://github.com/KernelSU-Next/KPatch-Next-Module)（rifsxd，KOWX712）与 [KernelPatch](https://github.com/bmax121/KernelPatch)（bmax121，Admirepowered），以及各项目的贡献者
 - **构建：** [OnePlusOSS](https://github.com/OnePlusOSS)（内核源码）· [WildKernels/OnePlus_KernelSU_SUSFS](https://github.com/WildKernels/OnePlus_KernelSU_SUSFS)（fatalcoder524）· [AnyKernel3](https://github.com/osm0sis/AnyKernel3)（osm0sis 及贡献者）· [ZyC Clang](https://github.com/ZyCromerZ/Clang)（ZyCromerZ），[我们的 Clang 分支](https://github.com/Bouteillepleine/Clang)以其为基础 · [ccache-ECS](https://github.com/cctv18/ccache-ECS)（cctv18）
 - **测试：** 社区测试者与贡献者
 

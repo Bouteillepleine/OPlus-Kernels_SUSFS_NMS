@@ -59,6 +59,28 @@ MOD_VER=$(printf '%s' "$MOD_ASSET" | sed 's/^00_NoMount-Module-//; s/\.zip$//')
   echo "MOD_MIRRORED=$MOD_MIRRORED"
 } >> "$GITHUB_ENV"
 
+# The module that loads KPMs, for kernels built with "kpm". Same pin file as the part in the kernel.
+if jq -e 'any(.[]; .kpm == true and .bare != true)' downloaded-artifacts/matrix.json > /dev/null 2>&1; then
+  PIN="$(dirname "${BASH_SOURCE[0]}")/../pins-kpm.json"
+  KPM_REPO="$GITHUB_SERVER_URL/741afb7/KPatch-Next-Module-EXP/releases"
+  KPM_MOD_ASSET=$(jq -er .module.asset "$PIN") KPM_MOD_TAG=$(jq -er .module.tag "$PIN")
+  KPM_MOD_URL="$KPM_REPO/download/$KPM_MOD_TAG/$KPM_MOD_ASSET" KPM_MOD_MIRRORED=false
+  if curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors --connect-timeout 15 "$KPM_MOD_URL" -o "./downloaded-artifacts/$KPM_MOD_ASSET" \
+     && sha256sum -c --quiet <<< "$(jq -er .module.sha256 "$PIN")  ./downloaded-artifacts/$KPM_MOD_ASSET"; then
+    KPM_MOD_MIRRORED=true
+    echo "✅ mirrored $KPM_MOD_ASSET, SHA256 verified"
+  else
+    rm -f "./downloaded-artifacts/$KPM_MOD_ASSET"
+    KPM_MOD_URL="$KPM_REPO/tag/$KPM_MOD_TAG"
+    echo "::warning::Could not get the pinned KPM module; the release links its page instead."
+  fi
+  {
+    echo "KPM_MOD_ASSET=$KPM_MOD_ASSET"
+    echo "KPM_MOD_URL=$KPM_MOD_URL"
+    echo "KPM_MOD_MIRRORED=$KPM_MOD_MIRRORED"
+  } >> "$GITHUB_ENV"
+fi
+
 # SUSFS module (sidex15): ships ksu_susfs and applies the uname spoof at boot.
 SUSFS_MOD_REPO="sidex15/susfs4ksu-module"
 # Its scripts run as root, so it is pinned. Kernels without SUSFS have no use for it.

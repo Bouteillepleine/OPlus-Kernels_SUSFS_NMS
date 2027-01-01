@@ -27,6 +27,7 @@
   "controllers": false,
   "big_iso": false,
   "ntfs": false,
+  "kpm": false,
   "blacklist_modules": "",
   "uname": "11-o-gc7c35739be05",
   "ktimestamp": "Wed Nov 11 10:20:11 UTC 2026",

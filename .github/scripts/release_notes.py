@@ -13,7 +13,7 @@ KMI = (os.environ.get("RN_KMI") or "").lower() == "true"
 
 ICONS = [("susfs", "🧷 SUSFS"), ("nms", "🫥 NoMount"), ("vpnhide", "🕵️ VPNHide"), ("hmbird", "🐦 HMBIRD"),
          ("bbr", "🚀 BBR"), ("bbg", "🛡️ BBG"), ("ttl", "🌐 TTL"), ("ip_set", "🧱 IP_SET & IPv6 NAT"),
-         ("ds", "💻 Droidspaces"), ("ntsync", "🔃 NTSync"), ("controllers", "🎮 Controllers"), ("big_iso", "💿 Big ISO boot"), ("ntfs", "🗂️ NTFS"), ("bore", "🧠 BORE"),
+         ("ds", "💻 Droidspaces"), ("ntsync", "🔃 NTSync"), ("controllers", "🎮 Controllers"), ("big_iso", "💿 Big ISO boot"), ("ntfs", "🗂️ NTFS"), ("kpm", "🧩 KPM"), ("bore", "🧠 BORE"),
          ("adios", "💾 ADIOS"), ("afdo", "📈 AutoFDO"), ("mlgo", "🤖 MLGO"), ("oryon", "🐉 Oryon")]
 
 T = {
@@ -31,6 +31,8 @@ T = {
            "nms": "NoMount Suite, optional. One metamodule at a time",
            "susfs_mod": "SUSFS module (sidex15), optional: ksu_susfs, uname spoof at boot, settings. Install it online",
            "susfs_baka": ". On BakaSU turn off SUSFS manager in the app first, or `su` breaks",
+           "kpm": "KPatch-Next-EXP module, loads KPM kernel modules. %s: install it, restart, then add your KPMs in its page. Don't need KPM? Skip it",
+           "kpm_all": "These kernels are already patched for it", "kpm_some": "Only for %s, already patched for it", "kpm_suki": ". In SukiSU leave KPM on \"Follow Kernel\"",
            "rk": "Re-Kernel module for app freezers, one per kernel: pick yours",
            "awg": "Kernel mode for the AmneziaWG VPN app (3.1 or newer), one per kernel: pick yours",
            "ut": "Internet from another Android phone or 4G stick over USB (RNDIS), and CH341 and CP210x serial adapters for root; optional module, one per kernel: pick yours. Not needed to share this phone's own internet. This phone normally needs Android 15 or newer",
@@ -50,6 +52,8 @@ T = {
            "nms": "NoMount Suite，可选。同一时间只能启用一个元模块",
            "susfs_mod": "SUSFS 模块（sidex15），可选：ksu_susfs、开机时伪装内核版本、SUSFS 设置。安装时请保持联网",
            "susfs_baka": "。在 BakaSU 上请先在应用中关闭 SUSFS 管理，否则 `su` 会失效",
+           "kpm": "KPatch-Next-EXP 模块，用于加载 KPM 内核模块。%s：安装模块并重启，然后在其页面中添加 KPM。不需要 KPM 可跳过",
+           "kpm_all": "这些内核已打好补丁", "kpm_some": "仅适用于已打好补丁的 %s", "kpm_suki": "。在 SukiSU 中请将 KPM 保持为“跟随内核”",
            "rk": "Re-Kernel 模块（用于应用冻结工具），每个内核一个：请选择你的内核",
            "awg": "AmneziaWG VPN 应用（3.1 或更新版本）的内核模式，每个内核一个：请选择你的内核",
            "ut": "通过 USB 使用其他安卓手机或 4G 网卡的网络（RNDIS），并支持 CH341 和 CP210x 串口适配器（需 root）；可选模块，每个内核一个：请选择你的内核。共享本机网络不需要它。本机一般需要 Android 15 或更高版本",
@@ -205,7 +209,7 @@ def features(c, susfs):
     return {"susfs": bool(susfs), "nms": on(c.get("NMS")), "vpnhide": on(c.get("vpnhide")), "hmbird": on(c.get("hmbird")),
             "bbr": on(c.get("bbr")) or on(c.get("bbr3")), "bbg": on(c.get("bbg")), "ttl": on(c.get("ttl")),
             "ip_set": on(c.get("ip_set")), "ds": on(c.get("ds")),
-            "ntsync": on(c.get("ntsync")), "controllers": on(c.get("controllers")), "big_iso": on(c.get("big_iso")), "ntfs": on(c.get("ntfs")),
+            "ntsync": on(c.get("ntsync")), "controllers": on(c.get("controllers")), "big_iso": on(c.get("big_iso")), "ntfs": on(c.get("ntfs")), "kpm": on(c.get("kpm")),
             "bore": on(E("RN_ENABLE_BORE")), "adios": on(E("RN_ENABLE_ADIOS")),
             "afdo": on(E("RN_ENABLE_AFDO")) and kver != "6.6" and br in AFDO_BRANCHES and codegen(c, "afdo"),
             "mlgo": on(E("RN_ENABLE_MLGO")) and mlgo_clang(c) and codegen(c, "mlgo"), "oryon": br in ORYON_BRANCHES}
@@ -501,6 +505,14 @@ def file_rows(lang):
         url = "%s/%s" % (DL, sa) if on(E("SUSFS_MOD_MIRRORED")) else E("SUSFS_MOD_URL")
         baka = "BakaSU" in E("RN_ROOT_NAME")
         rows.append("- [%s](%s)<br>%s" % (sa, url, t["susfs_mod"] + (t["susfs_baka"] if baka else "")))
+    ka = E("KPM_MOD_ASSET")
+    if ka:
+        url = "%s/%s" % (DL, ka) if on(E("KPM_MOD_MIRRORED")) else E("KPM_MOD_URL")
+        rest = [c for c in json.load(open(ART + "/matrix.json")) if not on(c.get("bare"))]
+        have = sorted((short(c["model"]) for c in rest if on(c.get("kpm"))), key=by_kernel)
+        which = t["kpm_all"] if len(have) == len(rest) else t["kpm_some"] % t["sep"].join(have)
+        suki = "SukiSU" in E("RN_ROOT_NAME") + E("RN_COMBINED")
+        rows.append("- [%s](%s)<br>%s" % (ka, url, t["kpm"] % which + (t["kpm_suki"] if suki else "")))
     for f in glob.glob(ART + "/UsbAdbGate_*.zip"):
         z = os.path.basename(f)
         rows.append("- [%s](%s/%s)<br>%s" % (z, DL, z, t["ug"]))
