@@ -72,7 +72,9 @@ def notes(w, env):
     check(run([sys.executable, ".github/scripts/release_notes.py", "--other-files", "release_notes.md"], env, w).returncode == 0,
           "release_notes.py --other-files runs")
     check(run(["bash", ".github/scripts/downloads_index.sh"], env, w).returncode == 0, "downloads_index.sh runs")
-    return open(w + "/release_notes.md", encoding="utf-8").read()
+    text = open(w + "/release_notes.md", encoding="utf-8").read()
+    check(text.split("\n")[2].startswith("> **中文用户：**") and "/README_zh.md)" in text.split("\n")[2], "the Chinese line is under the title")
+    return text
 
 
 def every_device(text, label):
