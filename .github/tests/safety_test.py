@@ -56,6 +56,7 @@ STEPS = {
     "Boot test": (None, "boot_test.sh"),
     "Add Nintendo Switch 2 controllers": ("${{ env.OP_CONTROLLERS == 'true' && env.OP_BARE != 'true' }}", "nintendo_switch2_android"),
     "Show big ISO images as a DVD": ("${{ env.OP_BIG_ISO == 'true' && env.OP_BARE != 'true' }}", "usb_big_iso.patch"),
+    "Turn on NTFS": ("${{ env.OP_NTFS == 'true' && env.OP_BARE != 'true' }}", "buffer_read_end.patch"),
     "Collect Build Stats / Validate Image": (None, "for f in switch2_probe switch2_usb_probe; do"),
     "Pin KABI type strings": ("${{ env.OP_KABI_PIN != '' }}", ""),
     "Fix OPlus task_struct KABI slots": (NOT_BARE, "fix_oplus_task_struct_kabi.py"),
@@ -156,7 +157,7 @@ BLACKLIST = {"6.1": "oplus_bsp_sched_ext", "6.12-GEN5": "oplus_secure_guard_new,
 every = [load(p) for p in sorted(glob.glob("configs/OPlus-*.json"))]
 kernels = [c for c in every if not c["model"].startswith("OPlus-6.18")]
 check(len(kernels) == 7, f"{len(kernels)} kernels, 7 expected")
-for key in ("controllers", "big_iso"):
+for key in ("controllers", "big_iso", "ntfs"):
     unset = [c["model"] for c in every if not isinstance(c.get(key), bool)]
     check(not unset, f"every config says if {key} is on" + (f", not {unset}" if unset else ""))
 check("using only first %d blocks" in steps.get("Collect Build Stats / Validate Image", {}).get("run", ""), "a kernel that still cuts off big ISO images fails")
@@ -171,7 +172,7 @@ for c in kernels:
 op16 = {c["model"]: c for c in every if c not in kernels}
 check(set(op16) == {"OPlus-6.18", "OPlus-6.18-SUSFS"}, f"test kernels: {sorted(op16)}")
 for k, c in op16.items():
-    on = [f for f in ("NMS", "ds", "bbg", "bbr", "bbr3", "ttl", "ip_set", "unicode", "ntsync", "controllers", "big_iso", "hmbird") if c.get(f) is not False]
+    on = [f for f in ("NMS", "ds", "bbg", "bbr", "bbr3", "ttl", "ip_set", "unicode", "ntsync", "controllers", "big_iso", "ntfs", "hmbird") if c.get(f) is not False]
     check(c.get("bare") is True and not on, f"{k}: stock kernel plus root only" + (f", not {on}" if on else ""))
     check(c.get("susfs", "on") == ("on" if k.endswith("-SUSFS") else "off"), f"{k}: SUSFS")
     check(os.path.isfile(".github/certs/" + c.get("module_certs", "")), f"{k}: stock module certs")

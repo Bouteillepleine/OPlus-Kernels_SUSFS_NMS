@@ -13,7 +13,7 @@ KMI = (os.environ.get("RN_KMI") or "").lower() == "true"
 
 ICONS = [("susfs", "🧷 SUSFS"), ("nms", "🫥 NoMount"), ("vpnhide", "🕵️ VPNHide"), ("hmbird", "🐦 HMBIRD"),
          ("bbr", "🚀 BBR"), ("bbg", "🛡️ BBG"), ("ttl", "🌐 TTL"), ("ip_set", "🧱 IP_SET & IPv6 NAT"),
-         ("ds", "💻 Droidspaces"), ("ntsync", "🔃 NTSync"), ("controllers", "🎮 Controllers"), ("big_iso", "💿 Big ISO boot"), ("bore", "🧠 BORE"),
+         ("ds", "💻 Droidspaces"), ("ntsync", "🔃 NTSync"), ("controllers", "🎮 Controllers"), ("big_iso", "💿 Big ISO boot"), ("ntfs", "🗂️ NTFS"), ("bore", "🧠 BORE"),
          ("adios", "💾 ADIOS"), ("afdo", "📈 AutoFDO"), ("mlgo", "🤖 MLGO"), ("oryon", "🐉 Oryon")]
 
 T = {
@@ -33,7 +33,7 @@ T = {
            "susfs_baka": ". On BakaSU turn off SUSFS manager in the app first, or `su` breaks",
            "rk": "Re-Kernel module for app freezers, one per kernel: pick yours",
            "awg": "Kernel mode for the AmneziaWG VPN app (3.1 or newer), one per kernel: pick yours",
-           "ut": "Internet from another Android phone or 4G stick over USB (RNDIS), optional module, one per kernel: pick yours. Not needed to share this phone's own internet. This phone normally needs Android 15 or newer",
+           "ut": "Internet from another Android phone or 4G stick over USB (RNDIS), and CH341 and CP210x serial adapters for root; optional module, one per kernel: pick yours. Not needed to share this phone's own internet. This phone normally needs Android 15 or newer",
            "ug": "USB debugging only while on a PC: off when unplugged or on a charger, back on a PC if you had it on. Optional module, one for all devices",
            "stock": "The original kernel of the OnePlus 16, to go back", "rec": "Config, symbols and KMI report of each kernel", "sum": "SHA256 of every file"},
     "zh": {"susfs_off": "关闭", "cve": "CVE 修复", "list": "列表", "sched": "调度器",
@@ -52,7 +52,7 @@ T = {
            "susfs_baka": "。在 BakaSU 上请先在应用中关闭 SUSFS 管理，否则 `su` 会失效",
            "rk": "Re-Kernel 模块（用于应用冻结工具），每个内核一个：请选择你的内核",
            "awg": "AmneziaWG VPN 应用（3.1 或更新版本）的内核模式，每个内核一个：请选择你的内核",
-           "ut": "通过 USB 使用其他安卓手机或 4G 网卡的网络（RNDIS），可选模块，每个内核一个：请选择你的内核。共享本机网络不需要它。本机一般需要 Android 15 或更高版本",
+           "ut": "通过 USB 使用其他安卓手机或 4G 网卡的网络（RNDIS），并支持 CH341 和 CP210x 串口适配器（需 root）；可选模块，每个内核一个：请选择你的内核。共享本机网络不需要它。本机一般需要 Android 15 或更高版本",
            "ug": "仅在连接电脑时开启 USB 调试：拔线或接充电器时关闭，接回电脑后若原先开启则自动恢复。可选模块，所有机型通用",
            "stock": "一加 16 的原厂内核，用于恢复", "rec": "每个内核的配置、导出符号与 KMI 报告", "sum": "所有文件的 SHA256"},
 }
@@ -205,7 +205,7 @@ def features(c, susfs):
     return {"susfs": bool(susfs), "nms": on(c.get("NMS")), "vpnhide": on(c.get("vpnhide")), "hmbird": on(c.get("hmbird")),
             "bbr": on(c.get("bbr")) or on(c.get("bbr3")), "bbg": on(c.get("bbg")), "ttl": on(c.get("ttl")),
             "ip_set": on(c.get("ip_set")), "ds": on(c.get("ds")),
-            "ntsync": on(c.get("ntsync")), "controllers": on(c.get("controllers")), "big_iso": on(c.get("big_iso")),
+            "ntsync": on(c.get("ntsync")), "controllers": on(c.get("controllers")), "big_iso": on(c.get("big_iso")), "ntfs": on(c.get("ntfs")),
             "bore": on(E("RN_ENABLE_BORE")), "adios": on(E("RN_ENABLE_ADIOS")),
             "afdo": on(E("RN_ENABLE_AFDO")) and kver != "6.6" and br in AFDO_BRANCHES and codegen(c, "afdo"),
             "mlgo": on(E("RN_ENABLE_MLGO")) and mlgo_clang(c) and codegen(c, "mlgo"), "oryon": br in ORYON_BRANCHES}
@@ -512,7 +512,7 @@ def file_rows(lang):
         rows.append("- `00_CHECKSUMS.txt`<br>%s" % t["sum"])
     # Long rows, so last: a cut on the releases page then only hits these.
     for what, key, files in (("Re-Kernel", "rk", glob.glob(ART + "/ReKernel_*.zip")), ("AmneziaWG", "awg", glob.glob(ART + "/AmneziaWG_*.zip")),
-                             ("USB internet", "ut", glob.glob(ART + "/UsbTether_*.zip"))):
+                             ("USB internet and serial", "ut", glob.glob(ART + "/UsbTether_*.zip"))):
         if files:
             names = sorted((os.path.basename(f) for f in files), key=lambda z: by_kernel(z.split("_")[1]))
             rows.append("- **%s:** %s<br>%s" % (what, " · ".join("[%s](%s/%s)" % (short(z.split("_")[1]), DL, z) for z in names), t[key]))

@@ -47,6 +47,7 @@ Which kernel has what, then a short explanation of the features that have no pro
 <tr><td><a href="#ip-sets">IP sets, IPv6 NAT, TTL target</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
 <tr><td><code>connbytes</code> match for <a href="https://github.com/bol-van/zapret">zapret</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
 <tr><td><a href="#usb-internet">Internet from another Android phone or 4G stick over USB (RNDIS)</a>, optional module</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#usb-serial">CH341 and CP210x USB serial adapters</a>, in the same optional module; for root tools</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td colspan="7" align="center"><h3>Charging</h3></td></tr>
 <tr><th>Feature</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
 <tr><td><a href="#bypass-charging">Bypass charging</a> on most phones, runs from the charger without charging the battery; 6.1 and newer phones have it from the factory</td><td align="center">✅</td><td align="center">✅</td><td align="center">not needed</td><td align="center">not needed</td><td align="center">not needed</td><td align="center">not needed</td></tr>
@@ -64,6 +65,7 @@ Which kernel has what, then a short explanation of the features that have no pro
 <tr><td><a href="https://github.com/ravindu644/Droidspaces-OSS/releases">Droidspaces</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
 <tr><td><a href="https://docs.kernel.org/userspace-api/ntsync.html">NTSync</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
 <tr><td><a href="#big-iso">Boot a PC from ISO files over 2.36 GB</a>, shown as a DVD; off unless <code>"big_iso": true</code> in the model's file in <code>configs/</code></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#ntfs">NTFS drives</a>, for root; off unless <code>"ntfs": true</code> in the model's file in <code>configs/</code></td><td align="center">–</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td><a href="https://github.com/Sakion-Team/Re-Kernel">Re-Kernel module</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td colspan="7" align="center"><h3>Compatibility</h3></td></tr>
 <tr><th>Feature</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
@@ -215,6 +217,14 @@ Lets your phone use the internet of another Android phone or a 4G stick, connect
 
 Source: [Linux driver rndis_host](https://github.com/torvalds/linux/blob/master/drivers/net/usb/rndis_host.c)
 
+<a id="usb-serial"></a>
+
+### CH341 and CP210x USB serial adapters
+
+Many Arduino and ESP32 boards and repair cables for routers and TV boxes use these chips. Plugged into the phone they appear as `/dev/ttyUSB0`, for root tools, Termux with root or a Linux container. Many serial apps have their own driver and do not need this. It is part of the USB internet module: tick `usb_tether_module` when you build.
+
+Source: Linux drivers [ch341](https://github.com/torvalds/linux/blob/master/drivers/usb/serial/ch341.c) and [cp210x](https://github.com/torvalds/linux/blob/master/drivers/usb/serial/cp210x.c)
+
 ## Charging
 
 <a id="bypass-charging"></a>
@@ -292,6 +302,14 @@ Source: [Linux 9417132df63e](https://github.com/torvalds/linux/commit/9417132df6
 Some apps can show an ISO file to a computer as a CD in a USB drive, so the computer starts from it. The kernel cut such a CD off at 2.36 GB, which is too small for Windows. With this option bigger files appear as a DVD. Turn it on with `"big_iso": true` in the model's file in `configs/`.
 
 Source: [usb_big_iso.patch](../patches/common/usb_big_iso.patch), based on [PiKVM](https://docs.pikvm.org/msd/)
+
+<a id="ntfs"></a>
+
+### NTFS drives
+
+Lets the kernel read and write USB drives formatted by Windows. Android normally does not open them by itself, so you mount the drive as root. Not available on 5.10. Turn it on with `"ntfs": true` in the model's file in `configs/`.
+
+Source: [Linux driver ntfs3](https://docs.kernel.org/filesystems/ntfs3.html)
 
 ## Compatibility
 

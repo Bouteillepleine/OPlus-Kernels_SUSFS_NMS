@@ -47,6 +47,7 @@
 <tr><td><a href="#ip-sets">IP sets、IPv6 NAT、TTL target</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
 <tr><td><a href="https://github.com/bol-van/zapret">zapret</a> 所需的 <code>connbytes</code> 匹配</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
 <tr><td><a href="#usb-internet">通过 USB 使用其他安卓手机或 4G 网卡的网络（RNDIS）</a>，可选模块</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#usb-serial">CH341 和 CP210x USB 串口适配器</a>，包含在同一个可选模块中；供 root 工具使用</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td colspan="7" align="center"><h3>充电</h3></td></tr>
 <tr><th>功能</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
 <tr><td><a href="#bypass-charging">旁路充电</a>（大部分机型），由充电器直接供电而不给电池充电；6.1 及更新的机型出厂已自带</td><td align="center">✅</td><td align="center">✅</td><td align="center">不需要</td><td align="center">不需要</td><td align="center">不需要</td><td align="center">不需要</td></tr>
@@ -64,6 +65,7 @@
 <tr><td><a href="https://github.com/ravindu644/Droidspaces-OSS/releases">Droidspaces</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
 <tr><td><a href="https://docs.kernel.org/userspace-api/ntsync.html">NTSync</a></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">–</td></tr>
 <tr><td><a href="#big-iso">用超过 2.36 GB 的 ISO 文件启动电脑</a>，以 DVD 形式呈现；默认关闭，在 <code>configs/</code> 中对应机型的文件里设置 <code>"big_iso": true</code> 即可开启</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
+<tr><td><a href="#ntfs">NTFS 磁盘</a>，需 root；默认关闭，在 <code>configs/</code> 中对应机型的文件里设置 <code>"ntfs": true</code> 即可开启</td><td align="center">–</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td><a href="https://github.com/Sakion-Team/Re-Kernel">Re-Kernel 模块</a></td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">⚙️</td><td align="center">–</td></tr>
 <tr><td colspan="7" align="center"><h3>兼容性</h3></td></tr>
 <tr><th>功能</th><th>5.10</th><th>5.15</th><th>6.1</th><th>6.6</th><th>6.12</th><th>6.18</th></tr>
@@ -215,6 +217,14 @@ KFENCE 用于发现内核中的内存错误。启用某个选项时，它每次�
 
 来源：[Linux 驱动 rndis_host](https://github.com/torvalds/linux/blob/master/drivers/net/usb/rndis_host.c)
 
+<a id="usb-serial"></a>
+
+### CH341 和 CP210x USB 串口适配器
+
+许多 Arduino、ESP32 开发板以及路由器、电视盒子的维修线都使用这些芯片。接到手机后会显示为 `/dev/ttyUSB0`，供 root 工具、带 root 的 Termux 或 Linux 容器使用。许多串口应用自带驱动，不需要它。它包含在 USB 网络模块中：编译时勾选 `usb_tether_module` 即可。
+
+来源：Linux 驱动 [ch341](https://github.com/torvalds/linux/blob/master/drivers/usb/serial/ch341.c) 和 [cp210x](https://github.com/torvalds/linux/blob/master/drivers/usb/serial/cp210x.c)
+
 ## 充电
 
 <a id="bypass-charging"></a>
@@ -292,6 +302,14 @@ KFENCE 用于发现内核中的内存错误。启用某个选项时，它每次�
 有些应用可以把 ISO 文件作为 USB 光驱中的 CD 提供给电脑，让电脑从中启动。内核会在 2.36 GB 处截断这样的 CD，对 Windows 来说太小。启用此选项后，更大的文件会以 DVD 形式呈现。在 `configs/` 中对应机型的文件里设置 `"big_iso": true` 即可开启。
 
 来源：[usb_big_iso.patch](../patches/common/usb_big_iso.patch)，基于 [PiKVM](https://docs.pikvm.org/msd/)
+
+<a id="ntfs"></a>
+
+### NTFS 磁盘
+
+让内核可以读写 Windows 格式化的 USB 磁盘。Android 一般不会自动打开它们，需要以 root 身份手动挂载。5.10 不支持。在 `configs/` 中对应机型的文件里设置 `"ntfs": true` 即可开启。
+
+来源：[Linux 驱动 ntfs3](https://docs.kernel.org/filesystems/ntfs3.html)
 
 ## 兼容性
 

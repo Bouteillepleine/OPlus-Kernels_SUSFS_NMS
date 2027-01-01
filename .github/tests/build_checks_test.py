@@ -106,15 +106,17 @@ for case, want, extra, lines, says in (
     kmi(case, want, exports=imports, says=says, scripts=w + "/scripts")
     shutil.rmtree(w)
 
-# The USB tethering module must ask for the versions of the stock usbnet.ko, all of them.
-rows = [line.split() for line in open(S + "/usbnet_stock.tsv", encoding="utf-8") if not line.startswith("#")]
-for model in sorted({r[0] for r in rows}):
-    good = [f"0x{crc} {name}" for m, crc, name in rows if m == model]
+# The USB module must ask for the versions of the stock usbnet.ko and usbserial.ko, all of them.
+rows = [line.split() for line in open(S + "/usb_stock.tsv", encoding="utf-8") if not line.startswith("#")]
+pairs = sorted({(r[0], "usbnet" if r[2].startswith("usbnet_") else "usbserial") for r in rows})
+check(len(pairs) == 10, f"stock USB versions: 5 kernels, both drivers, {len(pairs)} of 10")
+for model, driver in pairs:
+    good = [f"0x{crc} {name}" for m, crc, name in rows if m == model and name.startswith("usbnet_") == (driver == "usbnet")]
     for case, want, lines in (
             ("stock versions", True, good), ("one version differs", False, good[:-1] + ["0x00000001 " + good[-1].split()[1]]),
-            ("a symbol stock does not have", False, good + ["0x00000001 usbnet_new"]), ("no usbnet symbols", False, ["0x00000001 kfree"])):
-        p = subprocess.run([sys.executable, "-I", S + "/usbnet_versions.py", model], input="\n".join(lines), capture_output=True, text=True)
-        check((p.returncode == 0) == want, f"usbnet: {model}, {case} {'passes' if want else 'fails'}", p.stdout + p.stderr)
+            ("a symbol stock does not have", False, good + [f"0x00000001 {good[0].split()[1]}_new"]), ("no symbols of the driver", False, ["0x00000001 kfree"])):
+        p = subprocess.run([sys.executable, "-I", S + "/usb_versions.py", model, driver], input="\n".join(lines), capture_output=True, text=True)
+        check((p.returncode == 0) == want, f"{driver}: {model}, {case} {'passes' if want else 'fails'}", p.stdout + p.stderr)
 
 # Functions that stock modules hook by name.
 hooked = {}
@@ -209,7 +211,7 @@ tlb("a compat flush without the repeat", False, compat=OLD)
 tlb("a hypervisor flush without the repeat", False, hyp=OLD)
 tlb("too few flushes found", False, n=4)
 
-COUNT = {"OP_BBR": 2, "OP_BBR3": 2, "OP_BBG": 1, "OP_NTSYNC": 1, "OP_CONTROLLERS": 7, "OP_TTL": 3, "OP_IP_SET": 21, "OP_DS": 13}
+COUNT = {"OP_BBR": 2, "OP_BBR3": 2, "OP_BBG": 1, "OP_NTSYNC": 1, "OP_CONTROLLERS": 7, "OP_NTFS": 2, "OP_TTL": 3, "OP_IP_SET": 21, "OP_DS": 13}
 now = {k: len(set(v[1].split())) for k, v in ro.FEATURES.items()}
 check(now == COUNT and len(ro.ALWAYS.split()) == 6, f"options: none left the list, {now}")
 

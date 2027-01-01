@@ -61,7 +61,7 @@ inputs:
     type: boolean
     default: false
   usb_tether_module:
-    description: 'Also build the KSU module zip for internet from another phone or 4G stick over USB (RNDIS)'
+    description: 'Also build the KSU module zip for internet from another phone or 4G stick over USB (RNDIS), and CH341 and CP210x serial adapters'
     required: false
     type: boolean
     default: false
@@ -239,6 +239,7 @@ runs:
         ntsync="$OP_NTSYNC"
         controllers="$OP_CONTROLLERS"
         big_iso="$OP_BIG_ISO"
+        ntfs="$OP_NTFS"
         blacklist_modules="$OP_BLACKLIST_MODULES"
         optimize='${{ inputs.optimize_level }}'
         mlgo='${{ inputs.enable_mlgo }}'
@@ -393,6 +394,12 @@ runs:
           errors+=("Input 'big_iso' cannot be empty")
         elif [[ "$big_iso" != "true" && "$big_iso" != "false" ]]; then
           errors+=("Input 'big_iso' contains invalid characters. Allowed: 'true' or 'false'. Got: '$big_iso'")
+        fi
+
+        if [[ -z "$ntfs" ]]; then
+          errors+=("Input 'ntfs' cannot be empty")
+        elif [[ "$ntfs" != "true" && "$ntfs" != "false" ]]; then
+          errors+=("Input 'ntfs' contains invalid characters. Allowed: 'true' or 'false'. Got: '$ntfs'")
         fi
         
         case "$optimize" in
@@ -2712,6 +2719,18 @@ runs:
         set -euo pipefail
         patch -p1 -F0 --no-backup-if-mismatch -d "$COMMON_KERNEL_FOLDER" < "$GITHUB_WORKSPACE/patches/common/usb_big_iso.patch"
 
+    - name: Turn on NTFS
+      if: ${{ env.OP_NTFS == 'true' && env.OP_BARE != 'true' }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd "$COMMON_KERNEL_FOLDER"
+        printf 'CONFIG_%s=y\n' NTFS3_FS NTFS3_LZX_XPRESS >> arch/arm64/configs/gki_defconfig
+        # 6.12 before .44 crashes when it reads the end of a file
+        if ! grep -A3 '^void end_buffer_read_sync' fs/buffer.c | grep -A1 'put_bh(bh);' | grep -q '__end_buffer_read_notouch'; then
+          patch -p1 -F0 --no-backup-if-mismatch < "$GITHUB_WORKSPACE/patches/common/buffer_read_end.patch"
+        fi
+
     - name: Add TTL Target Support
       if: ${{ env.OP_TTL == 'true' }}
       shell: bash
@@ -4456,6 +4475,7 @@ runs:
           echo "NTSync: ${{ env.OP_NTSYNC }}"
           echo "Game controllers: ${{ env.OP_CONTROLLERS }}"
           echo "Big ISO boot: ${{ env.OP_BIG_ISO }}"
+          echo "NTFS: ${{ env.OP_NTFS }}"
           echo "Droidspaces: ${{ env.OP_DS }}"
           echo ""
           echo "=== KMI check ==="
@@ -4540,6 +4560,7 @@ runs:
           echo "| **NTSync** | ${{ env.OP_NTSYNC }} |"
           echo "| **Game controllers** | ${{ env.OP_CONTROLLERS }} |"
           echo "| **Big ISO boot** | ${{ env.OP_BIG_ISO }} |"
+          echo "| **NTFS** | ${{ env.OP_NTFS }} |"
           echo "| **Droidspaces** | ${{ env.OP_DS }} |"
           
           echo ""

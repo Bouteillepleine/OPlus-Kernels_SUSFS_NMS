@@ -20,7 +20,7 @@ CONFIGS = [json.load(open(f, encoding="utf-8")) for f in sorted(glob.glob(REPO +
 for c in CONFIGS:
     c["unicode"] = False
     c["controllers"] = c["model"] == "OPlus-5.10"
-MODULES = {"Re-Kernel": "ReKernel", "AmneziaWG": "AmneziaWG", "USB internet": "UsbTether"}
+MODULES = {"Re-Kernel": "ReKernel", "AmneziaWG": "AmneziaWG", "USB internet and serial": "UsbTether"}
 STOCK_BOOT = "OP16_PYB110_17.0.2.301_CN01_stock_boot.img"
 fails = []
 
