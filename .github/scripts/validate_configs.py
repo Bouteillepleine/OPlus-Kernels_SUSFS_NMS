@@ -28,7 +28,7 @@ def split_names(text: str) -> list[str]:
 def readme_devices(path: Path) -> dict[str, list[str]]:
     """Kernel name -> the phones in its box in the Kernels table, brand included."""
     out: dict[str, list[str]] = {}
-    for m in re.finditer(r'<th align="left">(OPlus-\S+) · .*</th></tr>\n<tr><td>(.+)</td></tr>', path.read_text(encoding="utf-8")):
+    for m in re.finditer(r"<h3>(OPlus-\S+) · .*</h3>(.+?)(?:<br>)?</td></tr>", path.read_text(encoding="utf-8")):
         brands = (part.split(" ", 1) for part in m[2].split("<br>"))
         out[m[1]] = [f"{brand} {n}" for brand, names in brands for n in split_names(names)]
     return out
