@@ -171,6 +171,18 @@ case "$new" in "$tag") v="✅ latest" ;; "") v="⚠️ could not compare" ;; *) 
 row "SUSFS module" "$tag" "[$repo](https://github.com/$repo/releases)" "$v"
 [[ "$v" == ✅* ]] || echo "::warning::SUSFS module $tag: $v"
 
+# KPM: the part in the kernel and its module. They are released together, so move both or none.
+for part in core module; do
+  case "$part" in
+    core) tag="$(pin pins-kpm.json .core.ref)" repo=741afb7/KPatch-Next-EXP label="KPM in the kernel" ;;
+    module) tag="$(pin pins-kpm.json .module.tag)" repo=741afb7/KPatch-Next-Module-EXP label="KPM module" ;;
+  esac
+  new="$(gh api "repos/$repo/releases/latest" --jq .tag_name 2>/dev/null)" || new=""
+  case "$new" in "$tag") v="✅ latest" ;; "") v="⚠️ could not compare" ;; *) v="⬆️ **$new is out**" ;; esac
+  row "$label" "$tag" "[$repo](https://github.com/$repo/releases)" "$v"
+  [[ "$v" == ✅* ]] || echo "::warning::$label $tag: $v"
+done
+
 {
   echo
   echo "## 👑 Manager APKs for the pinned commits"

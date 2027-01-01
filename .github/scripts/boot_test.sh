@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Boots a built Image in QEMU and asks the root driver for root from app processes, as a
-# root app does. Fails on a panic, a hang or a refused request.
+# root app does. Fails on a panic, a hang or a refused request. A kernel with KPM also has to
+# answer root, and only root.
 # usage: boot_test.sh IMAGE
 set -euo pipefail
 img=$(realpath "$1")
@@ -19,7 +20,7 @@ fi
 # PID 1 of the test. No libc and no headers: it needs only the clang that built the kernel.
 cat > "$w/init.c" <<'C'
 #define APP 10123
-enum { ioctl = 29, mkdirat = 34, mount = 40, openat = 56, close, read = 63, write, exit_group = 94, nanosleep = 101,
+enum { ioctl = 29, mkdirat = 34, mount = 40, truncate = 45, openat = 56, close, read = 63, write, exit_group = 94, nanosleep = 101,
 	sched_yield = 124, reboot = 142, setresuid = 147, setresgid = 149, setgroups = 159, prctl = 167, getuid = 174, clone = 220, wait4 = 260 };
 static long sc(long nr, long a, long b, long c, long d, long e)
 {
@@ -40,6 +41,8 @@ struct entry {
 	unsigned version; char key[256]; int uid; _Bool su;
 	struct { _Bool dflt; char tmpl[256]; struct { int uid, gid; unsigned ngroups; int groups[32]; long caps[3]; char domain[64]; int ns; long flags; } p; } r;
 };
+
+static int kpm(void) { return S(truncate, 0, 0x20261000, 0, 0) == 0x20262026; }
 
 static int seccomp_mode(void)
 {
@@ -62,6 +65,7 @@ static int app(int fd)
 	struct { unsigned short len; void *f; } prog = {4, f};
 	if (S(setgroups, 0, 0, 0, 0) || S(setresgid, APP, APP, APP, 0) || S(prctl, 22, 2, &prog, 0) || S(setresuid, APP, APP, APP, 0)) return 1;
 	if (S(getuid, 0, 0, 0, 0) != APP || seccomp_mode() != 2) return 1;
+	if (kpm()) end("FAIL an app can see KPM");
 	if (S(ioctl, fd, 'K' << 8 | 1, 0, 0)) return 2;		/* GRANT_ROOT */
 	return S(getuid, 0, 0, 0, 0) ? 3 : 0;
 }
@@ -78,6 +82,7 @@ void _start(void)
 	long f = S(openat, -100, "/data/adb/ksu/.allowlist", 0101, 0644);
 	S(write, f, head, sizeof head, 0); S(write, f, &e, sizeof e, 0); S(close, f, 0, 0, 0);
 	say("started");
+	if (kpm() != KPM) end("FAIL KPM does not answer root");
 	S(reboot, 0xDEADBEEF, 0xCAFEBABE, 0, &fd);
 	if (fd < 0) end("FAIL no root driver");
 	S(ioctl, fd, 1L << 30 | 'K' << 8 | 3, &event, 0);	/* REPORT_EVENT post-fs-data: the driver reads its allow list */
@@ -93,7 +98,8 @@ void _start(void)
 	end("PASS");
 }
 C
-clang --target=aarch64-linux-gnu -march=armv8-a -O1 -ffreestanding -fno-stack-protector -fno-pie -static -nostdlib -fuse-ld=lld -o "$w/init" "$w/init.c"
+grep -aq KP2026 "$img" && kpm=1 || kpm=0
+clang -DKPM=$kpm --target=aarch64-linux-gnu -march=armv8-a -O1 -ffreestanding -fno-stack-protector -fno-pie -static -nostdlib -fuse-ld=lld -o "$w/init" "$w/init.c"
 (cd "$w" && echo init | cpio -o -H newc --quiet > initrd)
 
 # Prints the console. "max" has what the kernels tuned for newer cores need.
@@ -111,7 +117,7 @@ took=$((SECONDS - start))
 
 if grep -aq 'Kernel panic' "$w/log"; then why="the kernel panicked"
 elif grep -aq '^BOOTTEST PASS' "$w/log"; then
-  echo "Boot test: root request from an app works ($took s)"
+  echo "Boot test: root request from an app works$([ "$kpm" = 0 ] || echo ", KPM answers root only") ($took s)"
   exit 0
 elif grep -aq '^BOOTTEST FAIL' "$w/log"; then why=$(sed -n 's/^BOOTTEST FAIL //p' "$w/log")
 elif grep -aq '^BOOTTEST started' "$w/log"; then why="the kernel hung on the root request"

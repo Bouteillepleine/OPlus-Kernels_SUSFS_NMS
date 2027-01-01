@@ -41,7 +41,7 @@
 - 🚀 **性能：** BORE、ADIOS、BBRv3、一加官方性能配置、AutoFDO、更快的内存清理
 - 📦 **应用：** Droidspaces、NTSync、WireGuard
 - ✅ **检查：** 发布前每个内核都与原厂驱动对比
-- ⚙️ **可选：** 游戏手柄、大型 ISO 启动、NTFS 磁盘、USB 网络与串口适配器、AmneziaWG、Re-Kernel、VPNHide、仅在连接电脑时开启 USB 调试：[如何开启](#可选功能)
+- ⚙️ **可选：** 游戏手柄、大型 ISO 启动、NTFS 磁盘、KPM 模块、USB 网络与串口适配器、AmneziaWG、Re-Kernel、VPNHide、仅在连接电脑时开启 USB 调试：[如何开启](#可选功能)
 
 并非每个内核都包含全部功能：[完整功能表](docs/features_zh.md)。一加 16 的内核是原厂内核加 root，或加 root 与 SUSFS。
 
@@ -121,8 +121,9 @@ Play Integrity 无法通过？设置你自己固件的内核名称：[方法](do
 | [游戏手柄](docs/features_zh.md#游戏手柄) | 手柄震动、罗技方向盘、Switch 2 手柄 | `"controllers": true` |
 | [大型 ISO 启动](docs/features_zh.md#big-iso) | 用超过 2.36 GB 的 ISO 文件启动电脑 | `"big_iso": true` |
 | [NTFS 磁盘](docs/features_zh.md#ntfs) | 以 root 读写 Windows 磁盘，5.10 不支持 | `"ntfs": true` |
+| [KPM 模块](docs/features_zh.md#kpm) | 加载内核模块，无需在手机上修补内核 | `"kpm": true` |
 
-需勾选的选项在 Run workflow 表单中，最后三项写在 `configs/` 中对应内核的文件里。一加 16 仅支持 USB 调试模块。
+需勾选的选项在 Run workflow 表单中，最后四项写在 `configs/` 中对应内核的文件里。一加 16 仅支持 USB 调试模块。
 
 ## 致谢
 

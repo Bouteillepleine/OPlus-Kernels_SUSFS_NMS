@@ -41,7 +41,7 @@ Works well? A ⭐ star on this repo helps other people find these kernels. Thank
 - 🚀 **Speed:** BORE, ADIOS, BBRv3, OnePlus's own speed profile, AutoFDO, quicker memory cleanup
 - 📦 **Apps:** Droidspaces, NTSync, WireGuard
 - ✅ **Checked:** every kernel is compared with the stock drivers before release
-- ⚙️ **Optional:** game controllers, big ISO boot, NTFS drives, USB internet and serial adapters, AmneziaWG, Re-Kernel, VPNHide, USB debugging only on a PC: [how to get them](#options)
+- ⚙️ **Optional:** game controllers, big ISO boot, NTFS drives, KPM modules, USB internet and serial adapters, AmneziaWG, Re-Kernel, VPNHide, USB debugging only on a PC: [how to get them](#options)
 
 Not every kernel has all of it: [full table](docs/features.md). The OnePlus 16 kernel is the stock one with root, or root and SUSFS.
 
@@ -121,8 +121,9 @@ These are off in our releases. Turn on what you want when you build.
 | [Game controllers](docs/features.md#game-controllers) | Rumble, Logitech wheels, Switch 2 controllers | `"controllers": true` |
 | [Big ISO boot](docs/features.md#big-iso) | Start a PC from ISO files over 2.36 GB | `"big_iso": true` |
 | [NTFS drives](docs/features.md#ntfs) | Read and write Windows drives as root, not on 5.10 | `"ntfs": true` |
+| [KPM modules](docs/features.md#kpm) | Load kernel modules without patching the kernel on the phone | `"kpm": true` |
 
-The ones you tick are in the Run workflow form. The last three go in your kernel's file in `configs/`. The OnePlus 16 kernel supports only the USB debugging module.
+The ones you tick are in the Run workflow form. The last four go in your kernel's file in `configs/`. The OnePlus 16 kernel supports only the USB debugging module.
 
 ## Credits
 

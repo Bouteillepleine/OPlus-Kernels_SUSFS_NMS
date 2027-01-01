@@ -2,6 +2,7 @@
 """The safety steps of a build still run. A step that is gone, never runs or may fail
 quietly leaves every other check green, so the ones that matter are listed here."""
 import glob
+import json
 import os
 import re
 import subprocess
@@ -57,6 +58,8 @@ STEPS = {
     "Add Nintendo Switch 2 controllers": ("${{ env.OP_CONTROLLERS == 'true' && env.OP_BARE != 'true' }}", "nintendo_switch2_android"),
     "Show big ISO images as a DVD": ("${{ env.OP_BIG_ISO == 'true' && env.OP_BARE != 'true' }}", "usb_big_iso.patch"),
     "Turn on NTFS": ("${{ env.OP_NTFS == 'true' && env.OP_BARE != 'true' }}", "buffer_read_end.patch"),
+    "Add KPM": ("${{ env.OP_KPM == 'true' && env.OP_BARE != 'true' }}", "kpm_patch.sh"),
+    "Create Kernel ZIP": (None, "grep -aq KP2026 Image || "),
     "Collect Build Stats / Validate Image": (None, "for f in switch2_probe switch2_usb_probe; do"),
     "Keep the lock debug switch off on MediaTek": ("${{ env.OP_MODEL == 'OPlus-6.1-MTK' }}", "mtk_lock_debug_off.patch"),
     "Add the workqueue hook of newer MediaTek firmware": ("${{ env.OP_MODEL == 'OPlus-6.1-MTK' }}", "mtk_workqueue_hook.patch"),
@@ -165,6 +168,15 @@ check(len(kernels) == 7, f"{len(kernels)} kernels, 7 expected")
 for key in ("controllers", "big_iso", "ntfs"):
     unset = [c["model"] for c in every if not isinstance(c.get(key), bool)]
     check(not unset, f"every config says if {key} is on" + (f", not {unset}" if unset else ""))
+unset = [c["model"] for c in kernels if not isinstance(c.get("kpm"), bool)]
+check(not unset, "every config says if kpm is on" + (f", not {unset}" if unset else ""))
+order = [s.get("name") for s in action["runs"]["steps"]]
+check("Add KPM" in order and order.index("Add KPM") + 1 == order.index("Collect Build Stats / Validate Image") < order.index("Boot test"),
+      "a kernel gets KPM before its SHA256 and the boot test")
+check("kpm_installer.sh\" anykernel.sh" in steps.get("Create Kernel ZIP", {}).get("run", ""), "the installer of a KPM kernel stops at a second KPM patch")
+check(".stock_release, .kpm)" in steps.get("Fingerprint cache-invalidating build flags", {}).get("run", ""), "kpm keeps the build cache")
+kpm = json.load(open(".github/pins-kpm.json", encoding="utf-8"))
+check(re.fullmatch(r"[0-9a-f]{40}", kpm["core"]["sha"]) and re.fullmatch(r"[0-9a-f]{64}", kpm["module"]["sha256"]), "KPM is pinned")
 check("using only first %d blocks" in steps.get("Collect Build Stats / Validate Image", {}).get("run", ""), "a kernel that still cuts off big ISO images fails")
 for c in kernels:
     k = c["model"].removeprefix("OPlus-")
@@ -177,7 +189,7 @@ for c in kernels:
 op16 = {c["model"]: c for c in every if c not in kernels}
 check(set(op16) == {"OPlus-6.18", "OPlus-6.18-SUSFS"}, f"test kernels: {sorted(op16)}")
 for k, c in op16.items():
-    on = [f for f in ("NMS", "ds", "bbg", "bbr", "bbr3", "ttl", "ip_set", "unicode", "ntsync", "controllers", "big_iso", "ntfs", "hmbird") if c.get(f) is not False]
+    on = [f for f in ("NMS", "ds", "bbg", "bbr", "bbr3", "ttl", "ip_set", "unicode", "ntsync", "controllers", "big_iso", "ntfs", "hmbird") if c.get(f) is not False] + (["kpm"] if c.get("kpm") else [])
     check(c.get("bare") is True and not on, f"{k}: stock kernel plus root only" + (f", not {on}" if on else ""))
     check(c.get("susfs", "on") == ("on" if k.endswith("-SUSFS") else "off"), f"{k}: SUSFS")
     check(os.path.isfile(".github/certs/" + c.get("module_certs", "")), f"{k}: stock module certs")
