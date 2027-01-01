@@ -25,7 +25,7 @@ One kernel per Android kernel line for OnePlus, OPPO and Realme phones and table
 |---|---|
 | 1. Find your phone and `uname -r` in [Kernels](#kernels)<br>2. Open the [latest release](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/releases/latest)<br>3. Take the ZIP and the app of one root manager | 1. Flash the ZIP with [Kernel Flasher](https://github.com/fatalcoder524/KernelFlasher/releases)<br>2. Install the app<br>3. Reboot, open the app, reboot again |
 
-OnePlus made for China, on ColorOS 17? [Check fastboot first](#chinese-phones-on-coloros-17-with-unapproved-bootloader).
+OnePlus made for China, on ColorOS 17? [Check fastboot first](#coloros17-fastboot).
 
 Phone does not start? Do not accept a data wipe. Run `fastboot flash boot boot.img` with your backup first.
 
@@ -74,11 +74,10 @@ The stock drivers of these phones fit our kernels. The installer shows a warning
 
 </details>
 
-### OnePlus 16: testers wanted
+<a id="coloros17-fastboot"></a>
 
-For the Chinese model (PYB110) on 17.0.2.301 or 302. Nobody has confirmed yet that it starts: read the [guide](docs/oneplus16.md) first, then [tell us](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new?template=test.yml).
-
-### Chinese phones on ColorOS 17 with unapproved bootloader
+<details>
+<summary><b>Chinese phones on ColorOS 17 with unapproved bootloader</b></summary>
 
 ColorOS 17 blocks fastboot on phones made for China, unless OnePlus approved the bootloader unlock. Global, EU or Indian firmware on them doesn't change that. Phones made for other regions are fine.
 
@@ -88,12 +87,16 @@ Without fastboot, you can't flash your stock `boot.img` back if a kernel doesn't
 
 1. **Check:** run `adb reboot bootloader`. If the fastboot screen stays, you're done. If the phone restarts, go on.
 2. **Get the old bootloader:** take `abl.img` from the last ColorOS 16 or OxygenOS 16 of the model shown in Settings. The [guide](https://github.com/yashaswee-exe/AndroidGuides/wiki/Fixing-bootloader-on-ColorOS17) shows how. An `abl` from another model can brick the phone.
-3. **Flash it:** `adb reboot fastboot`, then `fastboot flash abl abl.img`, then `fastboot reboot`. With root and no PC, use option 2 of the guide, but don't rename the file.
+3. **Flash it:** `adb reboot fastboot`, then `fastboot flash abl abl.img`, then `fastboot reboot`.
 4. **Check again** with step 1, then flash the kernel.
 
 You only need `abl`, not `engineering_cdt`. Repeat after each system update. The Chinese Ace 5 Racing and Pad (OPD2407) are blocked too, but this doesn't work on them.
 
-We checked this in the firmware files, not on a phone yet. Tell us if it worked.
+</details>
+
+### OnePlus 16: testers wanted
+
+For the Chinese model (PYB110) on 17.0.2.301 or 302. Nobody has confirmed yet that it starts: read the [guide](docs/oneplus16.md) first, then [tell us](https://github.com/Bouteillepleine/OPlus-Kernels_SUSFS_NMS/issues/new?template=test.yml).
 
 ### Kernel name for Play Integrity
 
