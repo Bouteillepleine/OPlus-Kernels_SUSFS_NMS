@@ -39,7 +39,7 @@ Works well? A ⭐ star on this repo helps other people find these kernels. Thank
 - 🚀 **Speed:** BORE, ADIOS, BBRv3, OnePlus's own speed profile, AutoFDO, quicker memory cleanup
 - 📦 **Apps:** Droidspaces, NTSync, WireGuard
 - ✅ **Checked:** every kernel is compared with the stock drivers before release
-- ⚙️ **Optional:** game controllers, big ISO boot, USB internet, AmneziaWG, USB debugging only on a PC
+- ⚙️ **Optional:** game controllers, big ISO boot, NTFS drives, USB internet and serial adapters, AmneziaWG, Re-Kernel, VPNHide, USB debugging only on a PC: [how to get them](#options)
 
 Not every kernel has all of it: [full table](docs/features.md). The OnePlus 16 kernel is the stock one with root, or root and SUSFS.
 
@@ -83,6 +83,24 @@ Play Integrity fails? Set the kernel name of your own firmware: [how to](docs/pl
 ## Building
 
 Fork the repo, then Actions → the workflow for your root → Run workflow. Tick `mirror_toolchains` the first time. [More](docs/building.md)
+
+### Options
+
+These are off in our releases. Turn on what you want when you build.
+
+| Option | What it does | Turn it on |
+|---|---|---|
+| [USB internet](docs/features.md#usb-internet) and [serial adapters](docs/features.md#usb-serial) | Internet from another Android phone or 4G stick, CH341 and CP210x adapters | tick `usb_tether_module` |
+| [USB debugging only on a PC](docs/features.md#usb-debugging) | Turns it off when unplugged or on a charger | tick `usb_adb_module` |
+| [AmneziaWG](https://github.com/amnezia-vpn/amneziawg-linux-kernel-module) | Kernel mode for the VPN app | tick `amneziawg_module` |
+| [Re-Kernel](https://github.com/Sakion-Team/Re-Kernel) | Helps app freezers such as NoActive | tick `rekernel_module` |
+| [VPNHide](https://github.com/soranerai/vpnhide_next) | Hides a VPN from apps, needs its own app | tick `enable_vpnhide` |
+| [-O3](docs/features.md#optimization-level) | Stronger compiler optimization | `optimize_level` |
+| [Game controllers](docs/features.md#game-controllers) | Rumble, Logitech wheels, Switch 2 controllers | `"controllers": true` |
+| [Big ISO boot](docs/features.md#big-iso) | Start a PC from ISO files over 2.36 GB | `"big_iso": true` |
+| [NTFS drives](docs/features.md#ntfs) | Read and write Windows drives as root, not on 5.10 | `"ntfs": true` |
+
+The ones you tick are in the Run workflow form. The last three go in your kernel's file in `configs/`. The OnePlus 16 kernel supports only the USB debugging module.
 
 ## Credits
 

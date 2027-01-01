@@ -39,7 +39,7 @@
 - 🚀 **性能：** BORE、ADIOS、BBRv3、一加官方性能配置、AutoFDO、更快的内存清理
 - 📦 **应用：** Droidspaces、NTSync、WireGuard
 - ✅ **检查：** 发布前每个内核都与原厂驱动对比
-- ⚙️ **可选：** 游戏手柄、大型 ISO 启动、USB 网络、AmneziaWG、仅在连接电脑时开启 USB 调试
+- ⚙️ **可选：** 游戏手柄、大型 ISO 启动、NTFS 磁盘、USB 网络与串口适配器、AmneziaWG、Re-Kernel、VPNHide、仅在连接电脑时开启 USB 调试：[如何开启](#可选功能)
 
 并非每个内核都包含全部功能：[完整功能表](docs/features_zh.md)。一加 16 的内核是原厂内核加 root，或加 root 与 SUSFS。
 
@@ -83,6 +83,24 @@ Play Integrity 无法通过？设置你自己固件的内核名称：[方法](do
 ## 构建
 
 先 fork 本仓库，然后 Actions → 选择对应 root 的工作流 → Run workflow。首次运行需勾选 `mirror_toolchains`。[更多](docs/building_zh.md)
+
+### 可选功能
+
+我们发布的版本默认不包含这些功能，构建时按需开启。
+
+| 功能 | 作用 | 开启方法 |
+|---|---|---|
+| [USB 网络](docs/features_zh.md#usb-internet)与[串口适配器](docs/features_zh.md#usb-serial) | 使用其他安卓手机或 4G 网卡的网络，支持 CH341 和 CP210x 适配器 | 勾选 `usb_tether_module` |
+| [仅在连接电脑时开启 USB 调试](docs/features_zh.md#usb-debugging) | 拔线或接充电器时自动关闭 | 勾选 `usb_adb_module` |
+| [AmneziaWG](https://github.com/amnezia-vpn/amneziawg-linux-kernel-module) | 为其 VPN 应用提供内核模式 | 勾选 `amneziawg_module` |
+| [Re-Kernel](https://github.com/Sakion-Team/Re-Kernel) | 配合 NoActive 等墓碑应用 | 勾选 `rekernel_module` |
+| [VPNHide](https://github.com/soranerai/vpnhide_next) | 对应用隐藏 VPN，需安装其应用 | 勾选 `enable_vpnhide` |
+| [-O3](docs/features_zh.md#optimization-level) | 更强的编译优化 | `optimize_level` |
+| [游戏手柄](docs/features_zh.md#游戏手柄) | 手柄震动、罗技方向盘、Switch 2 手柄 | `"controllers": true` |
+| [大型 ISO 启动](docs/features_zh.md#big-iso) | 用超过 2.36 GB 的 ISO 文件启动电脑 | `"big_iso": true` |
+| [NTFS 磁盘](docs/features_zh.md#ntfs) | 以 root 读写 Windows 磁盘，5.10 不支持 | `"ntfs": true` |
+
+需勾选的选项在 Run workflow 表单中，最后三项写在 `configs/` 中对应内核的文件里。一加 16 仅支持 USB 调试模块。
 
 ## 致谢
 
