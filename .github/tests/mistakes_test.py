@@ -130,6 +130,8 @@ MISTAKES = {
     "KPM on a OnePlus 16 kernel": config("6.18", kpm=True),
     "KPM not looked for in the ZIP": sub(A, "grep -aq KP2026 Image || ", "true || "),
     "KPM installer check left out": rx(A, r"^          bash [^\n]*kpm_installer\.sh[^\n]*\n", ""),
+    "KPM installer check looks for another mark": sub(S + "kpm_installer.sh", "'^KP1158'", "'^KP1159'"),
+    "KPM installer check after the kernel is written": sub(S + "kpm_installer.sh", "text[:at] + check + text[at:]", "text + check"),
     "KPM setting clears the build cache": sub(A, ".stock_release, .kpm)", ".stock_release)"),
     "KPM module file not checked": sub(S + "mirror_addons.sh", '.module.sha256 "$PIN")  ', '.module.sha256 "$PIN" | head -c 0)'),
     "KPM module attached to kernels without KPM": sub(S + "mirror_addons.sh", "any(.[]; .kpm == true and .bare != true)", "any(.[]; true)"),

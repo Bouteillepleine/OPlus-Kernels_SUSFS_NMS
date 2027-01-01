@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 import yaml
 
@@ -173,7 +174,21 @@ check(not unset, "every config says if kpm is on" + (f", not {unset}" if unset e
 order = [s.get("name") for s in action["runs"]["steps"]]
 check("Add KPM" in order and order.index("Add KPM") + 1 == order.index("Collect Build Stats / Validate Image") < order.index("Boot test"),
       "a kernel gets KPM before its SHA256 and the boot test")
-check("kpm_installer.sh\" anykernel.sh" in steps.get("Create Kernel ZIP", {}).get("run", ""), "the installer of a KPM kernel stops at a second KPM patch")
+check("kpm_installer.sh\" anykernel.sh" in steps.get("Create Kernel ZIP", {}).get("run", ""), "a KPM kernel gets the installer check")
+for what, image, goes_on in (("without KPM", b"MZ\0\0", True), ("with our KPM", b"MZ\0\0KP2026\0\0", True),
+                             ("patched a second time by SukiSU", b"MZ\0\0KP2026\0\0\0KP1158\0\0", False)):
+    with tempfile.TemporaryDirectory() as d:
+        os.mkdir(d + "/tools")
+        with open(d + "/tools/ak3-core.sh", "w") as f:
+            f.write('ui_print() { echo "$1"; }\nabort() { ui_print "$1"; exit 1; }\n')
+        with open(d + "/anykernel.sh", "w") as f:
+            f.write("block=boot\n\n. tools/ak3-core.sh\n\necho WRITTEN\n")
+        with open(d + "/Image", "wb") as f:
+            f.write(image)
+        made = subprocess.run(["bash", ".github/scripts/kpm_installer.sh", d + "/anykernel.sh"], capture_output=True, text=True)
+        r = subprocess.run(["sh", "anykernel.sh"], cwd=d, env={**os.environ, "AKHOME": d}, capture_output=True, text=True)
+    right = "WRITTEN" in r.stdout and r.returncode == 0 if goes_on else "WRITTEN" not in r.stdout and r.returncode == 1 and '"Follow Kernel"' in r.stdout
+    check(made.returncode == 0 and right, f"the installer {'goes on with' if goes_on else 'stops at'} a kernel {what}")
 check(".stock_release, .kpm)" in steps.get("Fingerprint cache-invalidating build flags", {}).get("run", ""), "kpm keeps the build cache")
 kpm = json.load(open(".github/pins-kpm.json", encoding="utf-8"))
 check(re.fullmatch(r"[0-9a-f]{40}", kpm["core"]["sha"]) and re.fullmatch(r"[0-9a-f]{64}", kpm["module"]["sha256"]), "KPM is pinned")
