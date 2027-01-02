@@ -235,47 +235,95 @@ for apk, notice in (("BakaSU_35348_normal.apk", False), ("BakaSU_35341_normal.ap
     check(("the kernel's 35348" in t) == notice, f"BakaSU, {apk}: notice {'shown' if notice else 'not shown'}")
     shutil.rmtree(w)
 
-# The KPM module comes only with kernels that have KPM, and only as the pinned file.
-def kpm_release(on, root, served=b"module", label=""):
+# The KPM module comes only with kernels that have KPM, and as the file that was built for them.
+def kpm_release(on, root, built=True, label=""):
     w = workspace(MGRS[2:3], [])
-    os.remove(w + "/.github")
-    os.makedirs(w + "/.github")
-    shutil.copytree(REPO + "/.github/scripts", w + "/.github/scripts")
     pin = json.load(open(REPO + "/.github/pins-kpm.json"))["module"]
-    json.dump({"module": dict(pin, sha256=hashlib.sha256(b"module").hexdigest())}, open(w + "/.github/pins-kpm.json", "w"))
+    asset = f"KPatch-Next-Module-EXP-{pin['tag']}-nms1.zip"
     json.dump([dict(c, kpm=c["model"][6:] in on) for c in CONFIGS], open(w + "/downloaded-artifacts/matrix.json", "w"))
+    if built:
+        open(f"{w}/downloaded-artifacts/{asset}", "w").close()
     os.makedirs(w + "/bin")
-    if served:
-        open(w + "/served", "wb").write(served)
-    open(w + "/bin/curl", "w").write(f"""#!/bin/bash
-[[ "$*" == *"/741afb7/KPatch-Next-Module-EXP/releases/download/{pin['tag']}/{pin['asset']} "* ]] || exit 22
-while [ "$1" != -o ]; do shift; done
-cp {w}/served "$2" 2> /dev/null || exit 22
-""")
+    open(w + "/bin/curl", "w").write("#!/bin/sh\nexit 22\n")
     os.chmod(w + "/bin/curl", 0o755)
     env = {"PATH": f"{w}/bin:{os.environ['PATH']}", "GITHUB_ENV": w + "/env", "GITHUB_SERVER_URL": "https://github.com", "GH_TOKEN": "x", "RN_SUSFS_VERSION": ""}
     check(run(["bash", ".github/scripts/mirror_addons.sh"], env, w).returncode == 0, f"KPM, {label}: mirror_addons.sh runs")
     got = dict(line.rstrip("\n").split("=", 1) for line in open(w + "/env"))
     t = notes(w, dict({k: v for k, v in got.items() if k.startswith("KPM_")}, RN_ROOT_NAME=root, RN_KSU_REF="main", RN_KSU_RESOLVED_HASH="a" * 40, RN_MGR_RELEASES="https://x"))
-    rows = [line for line in t.split("\n") if line.startswith(f"- [{pin['asset']}](")]
-    attached = os.path.exists(f"{w}/downloaded-artifacts/{pin['asset']}")
+    rows = [line for line in t.split("\n") if line.startswith("- [KPatch-Next-Module-EXP-")]
     shutil.rmtree(w)
-    return t, rows, attached, pin
+    return t, rows, asset, pin
 
 
 SEVEN = [c["model"][6:] for c in CONFIGS if not c.get("bare")]
-t, rows, attached, pin = kpm_release(["6.12-GEN6", "5.10"], "SukiSU Nova", label="two kernels")
-check(attached and len(rows) == 2 and all(f"/releases/download/nm1-all-r1/{pin['asset']})" in r for r in rows), "KPM, two kernels: the module is attached and linked in both languages")
+t, rows, asset, pin = kpm_release(["6.12-GEN6", "5.10"], "SukiSU Nova", label="two kernels")
+check(len(rows) == 2 and all(f"/releases/download/nm1-all-r1/{asset})" in r for r in rows), f"KPM, two kernels: the module is linked in both languages {rows}")
 check("Only for 5.10, 6.12-GEN6, already patched for it" in rows[0] and "仅适用于已打好补丁的 5.10、6.12-GEN6" in rows[1], f"KPM, two kernels: the row names them {rows}")
 check('leave KPM on "Follow Kernel"' in rows[0] and "跟随内核" in rows[1], "KPM, two kernels: SukiSU's setting is explained")
 check("🧩 KPM" in t and "\u2014" not in "".join(rows), "KPM, two kernels: it is in the feature list")
-t, rows, attached, _ = kpm_release(SEVEN, "KernelSU Next", label="every kernel")
-check(attached and "These kernels are already patched for it" in rows[0] and "Follow Kernel" not in rows[0], "KPM, every kernel: the row says so, without SukiSU's setting")
-t, rows, attached, _ = kpm_release([], "SukiSU Nova", label="no kernel")
-check(not attached and not rows and "KPM" not in t, "KPM, no kernel: nothing about it in the release")
-for served, label in ((b"other", "another file"), (None, "no download")):
-    t, rows, attached, _ = kpm_release(["6.6"], "KernelSU", served, label)
-    check(not attached and len(rows) == 2 and f"/741afb7/KPatch-Next-Module-EXP/releases/tag/{pin['tag']})" in rows[0], f"KPM, {label}: not attached, its page is linked")
+t, rows, *_ = kpm_release(SEVEN, "KernelSU Next", label="every kernel")
+check("These kernels are already patched for it" in rows[0] and "Follow Kernel" not in rows[0], "KPM, every kernel: the row says so, without SukiSU's setting")
+t, rows, *_ = kpm_release([], "SukiSU Nova", False, "no kernel")
+check(not rows and "KPM" not in t, "KPM, no kernel: nothing about it in the release")
+t, rows, *_ = kpm_release(["6.6"], "KernelSU", False, "module not built")
+check(len(rows) == 2 and f"/741afb7/KPatch-Next-Module-EXP/releases/tag/{pin['tag']})" in rows[0], "KPM, module not built: its author's page is linked")
+
+
+# The module's own build, with small stand-ins for the two repos, the compiler and npm.
+def kpm_build(label, served=b"", fix="+fixed", version="", programs=("kpatch", "kptools", "magiskboot", "kpimg")):
+    w = tempfile.mkdtemp(prefix="kpm-test-")
+    shutil.copytree(REPO + "/.github/scripts", w + "/.github/scripts")
+    git = lambda *a, d=w: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", d, *a], check=True, capture_output=True, text=True).stdout.strip()
+    files = {"KPatch-Next-EXP": {"version": "#define MAJOR 1\n#define MINOR 2\n", "a.c": "old\n",
+                                 "kernel/Makefile": "hdr:\nkpimg:\n\tcp ../a.c kpimg\n", "tools/Makefile": "all:\n\techo t > kptools\n"},
+             "KPatch-Next-Module-EXP": {"a.c": "old\n", "module/service.sh": "old\n", "module/module.prop": "id=KPatch-Next\nversion=v1\n",
+                                        "webui/package.json": '{"packageManager": "pnpm@1.2.3"}\n'}}
+    sha = {}
+    for repo, tree in files.items():
+        d = f"{w}/up/741afb7/{repo}"
+        for name, text in tree.items():
+            os.makedirs(os.path.dirname(f"{d}/{name}"), exist_ok=True)
+            open(f"{d}/{name}", "w").write(text)
+        git("init", "-q", d=d), git("config", "uploadpack.allowAnySHA1InWant", "true", d=d), git("add", "-A", d=d), git("commit", "-qm", "x", d=d)
+        sha[repo] = git("rev-parse", "HEAD", d=d)
+    for part, name in (("core", "a.c"), ("module", "module/service.sh")):
+        os.makedirs(f"{w}/kp/kpm/{part}")
+        open(f"{w}/kp/kpm/{part}/01-fix.patch", "w").write(f"fix\n\ndiff --git a/{name} b/{name}\n--- a/{name}\n+++ b/{name}\n@@ -1 +1 @@\n-{'old' if fix == '+fixed' else 'other'}\n+fixed\n")
+    open(w + "/kp/kpm/module/02-version.patch", "w").write("version\n\ndiff --git a/module/module.prop b/module/module.prop\n--- a/module/module.prop\n+++ b/module/module.prop\n"
+                                                           f"@@ -1,2 +1,2 @@\n id=KPatch-Next\n-version=v1\n+version={version or 'v1-nms1'}\n")
+    with zipfile.ZipFile(w + "/author.zip", "w") as z:
+        for p in programs:
+            z.writestr("bin/" + p, "author's " + p)
+    good = open(w + "/author.zip", "rb").read()
+    if served:
+        open(w + "/author.zip", "ab").write(served)
+    json.dump({"core": {"ref": "1.2", "sha": sha["KPatch-Next-EXP"]},
+               "module": {"tag": "v1", "sha": sha["KPatch-Next-Module-EXP"], "asset": "m.zip", "sha256": hashlib.sha256(good).hexdigest()}}, open(w + "/.github/pins-kpm.json", "w"))
+    os.makedirs(w + "/bin")
+    stand = {"curl": f'[[ "$*" == *"/741afb7/KPatch-Next-Module-EXP/releases/download/v1/m.zip"* ]] || exit 22\nwhile [ "$1" != -o ]; do shift; done\ncp {w}/author.zip "$2"',
+             "aarch64-linux-gnu-gcc": ":", "sudo": ":", "sleep": ":",
+             "npx": '[ "$2" = pnpm@1.2.3 ] || exit 1\ncase "$3" in install) [[ "$*" == *--frozen-lockfile*--ignore-scripts* ]] ;; build) mkdir -p ../module/webroot && echo page > ../module/webroot/index.html ;; esac'}
+    for name, text in stand.items():
+        open(f"{w}/bin/{name}", "w").write("#!/bin/bash\n" + text + "\n")
+        os.chmod(f"{w}/bin/{name}", 0o755)
+    env = dict(os.environ, PATH=f"{w}/bin:{os.environ['PATH']}", GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0=f"url.{w}/up/.insteadOf", GIT_CONFIG_VALUE_0="https://github.com/")
+    r = subprocess.run(["bash", ".github/scripts/kpm_module.sh", "kp", "out"], cwd=w, env=env, capture_output=True, text=True)
+    made = {}
+    for f in glob.glob(w + "/out/*.zip"):
+        with zipfile.ZipFile(f) as z:
+            made = {os.path.basename(f): {n: z.read(n).decode() for n in z.namelist() if not n.endswith("/")}}
+    shutil.rmtree(w)
+    return r, made
+
+
+r, made = kpm_build("good")
+got = made.get("KPatch-Next-Module-EXP-v1-nms1.zip", {})
+check(r.returncode == 0 and got.get("service.sh") == "fixed\n" and got.get("webroot/index.html") == "page\n", f"KPM module: our fixes and the page are in it {r.stderr[-300:]!r}")
+check(got.get("bin/kpimg") == "fixed\n" and got.get("bin/kpatch") == "author's kpatch", "KPM module: our KPM host, the author's programs")
+for label, kw, why in (("another file", {"served": b"x"}, "is not the pinned file"), ("a fix that does not fit", {"fix": "other"}, "does not fit"),
+                       ("no version of ours", {"version": "v1.1"}, "the module's version is v1.1")):
+    r, made = kpm_build(label, **kw)
+    check(r.returncode != 0 and not made and why in r.stdout, f"KPM module, {label}: it stops {r.stdout[-200:]!r}")
 
 # The dry run's plan: a manager with a missing kernel is left out.
 w = tempfile.mkdtemp(prefix="release-test-")

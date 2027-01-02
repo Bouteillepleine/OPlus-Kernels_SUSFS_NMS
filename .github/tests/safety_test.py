@@ -191,7 +191,14 @@ for what, image, goes_on in (("without KPM", b"MZ\0\0", True), ("with our KPM", 
     check(made.returncode == 0 and right, f"the installer {'goes on with' if goes_on else 'stops at'} a kernel {what}")
 check(".stock_release, .kpm)" in steps.get("Fingerprint cache-invalidating build flags", {}).get("run", ""), "kpm keeps the build cache")
 kpm = json.load(open(".github/pins-kpm.json", encoding="utf-8"))
-check(re.fullmatch(r"[0-9a-f]{40}", kpm["core"]["sha"]) and re.fullmatch(r"[0-9a-f]{64}", kpm["module"]["sha256"]), "KPM is pinned")
+check(re.fullmatch(r"[0-9a-f]{40}", kpm["core"]["sha"]) and re.fullmatch(r"[0-9a-f]{64}", kpm["module"]["sha256"]) and re.fullmatch(r"[0-9a-f]{40}", kpm["module"]["sha"]), "KPM is pinned")
+check('Image" "$BOUTEILLE_KERNEL_PATCHES_FOLDER"' in steps.get("Add KPM", {}).get("run", ""), "KPM gets our fixes")
+with open(".github/workflows/kpm-module.yml", encoding="utf-8") as f:
+    module = yaml.safe_load(f)
+with open(".github/workflows/release.yml", encoding="utf-8") as f:
+    caller = yaml.safe_load(f)["jobs"]["kpm_module"]
+check(all(p == {"contents": "read", "actions": "read"} for p in (module["permissions"], module["jobs"]["build"]["permissions"], caller["permissions"]))
+      and "secrets" not in caller, "the job that runs npm packages can only read")
 check("using only first %d blocks" in steps.get("Collect Build Stats / Validate Image", {}).get("run", ""), "a kernel that still cuts off big ISO images fails")
 for c in kernels:
     k = c["model"].removeprefix("OPlus-")

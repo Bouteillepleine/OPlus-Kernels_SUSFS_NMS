@@ -84,10 +84,10 @@ KPMs are small modules that change the running kernel. With this option the kern
 
 - Don't press Uninstall in the module's page: it takes the patch out of your kernel.
 - In SukiSU leave KPM on "Follow Kernel". A kernel patched twice does not start, so our installer stops before that.
-- Only add KPMs you trust: they can do anything, and a bad one can stop the phone from starting.
+- Only add KPMs you trust: they can do anything, and a bad one can stop the phone from starting. If a start with KPMs does not finish, the module loads none on the next one, until you turn them on again in its page.
 - Root detectors may notice it.
 
-Source: [KPatch-Next-EXP](https://github.com/741afb7/KPatch-Next-EXP) and [its module](https://github.com/741afb7/KPatch-Next-Module-EXP)
+Source: [KPatch-Next-EXP](https://github.com/741afb7/KPatch-Next-EXP) and [its module](https://github.com/741afb7/KPatch-Next-Module-EXP), both with [our fixes](https://github.com/Bouteillepleine/kernel_patches/tree/main/kpm)
 
 ## Security
 

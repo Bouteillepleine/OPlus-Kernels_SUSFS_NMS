@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Boots a built Image in QEMU and asks the root driver for root from app processes, as a
 # root app does. Fails on a panic, a hang or a refused request. A kernel with KPM also has to
-# answer root, and only root.
+# answer root with all its rights, and nobody else, and must leave file shortening alone.
 # usage: boot_test.sh IMAGE
 set -euo pipefail
 img=$(realpath "$1")
@@ -20,7 +20,7 @@ fi
 # PID 1 of the test. No libc and no headers: it needs only the clang that built the kernel.
 cat > "$w/init.c" <<'C'
 #define APP 10123
-enum { ioctl = 29, mkdirat = 34, mount = 40, truncate = 45, openat = 56, close, read = 63, write, exit_group = 94, nanosleep = 101,
+enum { ioctl = 29, mkdirat = 34, mount = 40, truncate = 45, openat = 56, close, read = 63, write, newfstatat = 79, exit_group = 94, nanosleep = 101, capset = 91,
 	sched_yield = 124, reboot = 142, setresuid = 147, setresgid = 149, setgroups = 159, prctl = 167, getuid = 174, clone = 220, wait4 = 260 };
 static long sc(long nr, long a, long b, long c, long d, long e)
 {
@@ -43,6 +43,24 @@ struct entry {
 };
 
 static int kpm(void) { return S(truncate, 0, 0x20261000, 0, 0) == 0x20262026; }
+
+/* KPM listens on truncate(). Every length it knows as a command has to work on a real file. */
+static int truncate_works(void)
+{
+	static struct { char a[48]; long size, rest[9]; } st;
+	S(close, S(openat, -100, "/data/file", 0101, 0600), 0, 0, 0);
+	for (long n = 0x1000; n <= 0x1200; n++)
+		if (S(truncate, "/data/file", n, 0, 0) || S(newfstatat, -100, "/data/file", &st, 0) || st.size != n) return 0;
+	return 1;
+}
+
+/* Root that may not load kernel modules, like the root inside a container. */
+static int weak_root(void)
+{
+	unsigned h[2] = {0x20080522, 0}, c[6] = {~(1u << 16), ~(1u << 16), 0, ~0u, ~0u, 0};
+	if (S(capset, h, c, 0, 0)) return 1;
+	return S(getuid, 0, 0, 0, 0) || kpm() ? 2 : 0;
+}
 
 static int seccomp_mode(void)
 {
@@ -83,6 +101,11 @@ void _start(void)
 	S(write, f, head, sizeof head, 0); S(write, f, &e, sizeof e, 0); S(close, f, 0, 0, 0);
 	say("started");
 	if (kpm() != KPM) end("FAIL KPM does not answer root");
+	if (!truncate_works()) end("FAIL shortening a file to 4096 to 4608 bytes does not work");
+	long weak = S(clone, 17, 0, 0, 0);
+	if (!weak) S(exit_group, weak_root(), 0, 0, 0);
+	S(wait4, weak, &status, 0, 0);
+	if (status) end(status == 2 << 8 ? "FAIL KPM answers root that may not load kernel modules" : "FAIL the weak root process could not be set up");
 	S(reboot, 0xDEADBEEF, 0xCAFEBABE, 0, &fd);
 	if (fd < 0) end("FAIL no root driver");
 	S(ioctl, fd, 1L << 30 | 'K' << 8 | 3, &event, 0);	/* REPORT_EVENT post-fs-data: the driver reads its allow list */
@@ -117,7 +140,7 @@ took=$((SECONDS - start))
 
 if grep -aq 'Kernel panic' "$w/log"; then why="the kernel panicked"
 elif grep -aq '^BOOTTEST PASS' "$w/log"; then
-  echo "Boot test: root request from an app works$([ "$kpm" = 0 ] || echo ", KPM answers root only") ($took s)"
+  echo "Boot test: root request from an app works$([ "$kpm" = 0 ] || echo ", KPM answers full root only") ($took s)"
   exit 0
 elif grep -aq '^BOOTTEST FAIL' "$w/log"; then why=$(sed -n 's/^BOOTTEST FAIL //p' "$w/log")
 elif grep -aq '^BOOTTEST started' "$w/log"; then why="the kernel hung on the root request"

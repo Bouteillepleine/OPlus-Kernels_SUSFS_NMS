@@ -4306,7 +4306,7 @@ runs:
     - name: Add KPM
       if: ${{ env.OP_KPM == 'true' && env.OP_BARE != 'true' }}
       shell: bash
-      run: bash "$GITHUB_WORKSPACE/.github/scripts/kpm_patch.sh" "$COMMON_KERNEL_FOLDER/out/arch/arm64/boot/Image"
+      run: bash "$GITHUB_WORKSPACE/.github/scripts/kpm_patch.sh" "$COMMON_KERNEL_FOLDER/out/arch/arm64/boot/Image" "$BOUTEILLE_KERNEL_PATCHES_FOLDER"
 
     - name: Collect Build Stats / Validate Image
       id: collect_stats
