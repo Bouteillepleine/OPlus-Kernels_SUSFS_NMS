@@ -84,10 +84,10 @@ KPM 是用于修改运行中内核的小型模块。启用此选项后，内核�
 
 - 不要在该模块的页面中点击“卸载”：这会移除内核中的补丁。
 - 在 SukiSU 中请将 KPM 保持为“跟随内核”。重复打补丁的内核无法启动，因此我们的安装程序会提前停止。
-- 只添加你信任的 KPM：它们拥有全部权限，有问题的 KPM 可能导致手机无法启动。
+- 只添加你信任的 KPM：它们拥有全部权限，有问题的 KPM 可能导致手机无法启动。如果加载 KPM 的启动未能完成，下次启动时模块不会加载任何 KPM，直到你在其页面中重新启用。
 - Root 检测工具可能会发现它。
 
-来源：[KPatch-Next-EXP](https://github.com/741afb7/KPatch-Next-EXP) 及[其模块](https://github.com/741afb7/KPatch-Next-Module-EXP)
+来源：[KPatch-Next-EXP](https://github.com/741afb7/KPatch-Next-EXP) 及[其模块](https://github.com/741afb7/KPatch-Next-Module-EXP)，均包含[我们的修复](https://github.com/Bouteillepleine/kernel_patches/tree/main/kpm)
 
 ## 安全
 

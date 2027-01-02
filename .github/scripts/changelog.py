@@ -54,6 +54,7 @@ def sources(text):
 def main(last):
     new = os.environ.get("RN_PATCHES_REF") or "main"
     lines, old = [], ""
+    kernels = json.load(open("downloaded-artifacts/matrix.json", encoding="utf-8"))
     if last:
         rel = json.loads(out("gh", "release", "view", last, "--repo", os.environ["GITHUB_REPOSITORY"], "--json", "name,assets"))
         out("git", "fetch", "-q", "--depth", "1", "origin", "refs/tags/" + last)
@@ -67,7 +68,7 @@ def main(last):
         if moved:
             lines.append("Updated: " + ", ".join(moved))
         newer = []
-        for c in json.load(open("downloaded-artifacts/matrix.json", encoding="utf-8")):
+        for c in kernels:
             path = "manifests/" + c["manifest"]
             was = subprocess.run(["git", "show", "FETCH_HEAD:" + path], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
             if was.returncode == 0 and sources(was.stdout) != sources(open(path, encoding="utf-8").read()):
@@ -80,6 +81,8 @@ def main(last):
     else:
         got = json.loads(out("gh", "api", f"repos/{KP}/commits?sha={new}&per_page=60"))[::-1]
     titles = patches(got)
+    if not any(c.get("kpm") is True for c in kernels):
+        titles = [t for t in titles if not t.startswith("kpm:")]
     room = MOST - len(lines)
     lines += titles[:room]
     if old and len(titles) > room:

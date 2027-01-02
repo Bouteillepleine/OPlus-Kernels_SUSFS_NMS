@@ -1,0 +1,111 @@
+name: KPM module
+
+# Builds the KPM host and the module that loads KPMs, both with our fixes. A release attaches
+# the module when one of its kernels has KPM. It runs npm packages, so this job can only read.
+on:
+  pull_request:
+    paths:
+      - .github/pins.json
+      - .github/pins-kpm.json
+      - .github/scripts/kpm_*.sh
+      - .github/workflows/kpm-module.yml
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      patches_ref:
+        description: "kernel_patches the kernels were built with. Empty = the pin"
+        type: string
+        default: ""
+      builds:
+        description: "toJSON(needs) of the all-managers form, to take it from a manager that was built"
+        type: string
+        default: ""
+      run_id:
+        description: "Run with the kernels: nothing is built when none of them has KPM"
+        type: string
+        default: ""
+    outputs:
+      asset:
+        description: "Name of the module's ZIP, empty when it was not needed"
+        value: ${{ jobs.build.outputs.asset }}
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    name: Build the module
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      asset: ${{ steps.build.outputs.asset }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Download the build matrices
+        if: ${{ inputs.run_id }}
+        uses: actions/download-artifact@v8
+        with:
+          pattern: matrix-*.json
+          path: ./matrices
+          merge-multiple: true
+          skip-decompress: true
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Find out if it is needed
+        id: need
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+          PATCHES_REF: ${{ inputs.patches_ref }}
+          BUILDS: ${{ inputs.builds }}
+        run: |
+          set -euo pipefail
+          if [ -n "$RUN_ID" ] && ! jq -se 'add | any(.kpm == true and .bare != true)' matrices/matrix-*.json > /dev/null; then
+            echo "None of the kernels has KPM"
+            exit 0
+          fi
+          echo "build=true" >> "$GITHUB_OUTPUT"
+          if [ -n "$BUILDS" ]; then PATCHES_REF=$(jq -r '[.[] | select(.result == "success") | .outputs.patches_ref // empty][0] // ""' <<< "$BUILDS"); fi
+          echo "patches_ref=${PATCHES_REF:-$(jq -er .kernel_patches.sha .github/pins.json)}" >> "$GITHUB_OUTPUT"
+
+      - name: Check out our fixes
+        if: ${{ steps.need.outputs.build == 'true' }}
+        uses: actions/checkout@v6
+        with:
+          repository: Bouteillepleine/kernel_patches
+          ref: ${{ steps.need.outputs.patches_ref }}
+          path: kernel_patches
+          sparse-checkout: kpm
+          persist-credentials: false
+
+      - name: Set up Node
+        if: ${{ steps.need.outputs.build == 'true' }}
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Build
+        id: build
+        if: ${{ steps.need.outputs.build == 'true' }}
+        run: |
+          set -euo pipefail
+          bash .github/scripts/kpm_module.sh kernel_patches out
+          echo "asset=$(basename out/*.zip)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload
+        if: ${{ steps.need.outputs.build == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.build.outputs.asset }}
+          path: out/${{ steps.build.outputs.asset }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 7

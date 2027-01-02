@@ -58,8 +58,23 @@ on:
         default: ""
 
 jobs:
+  # Kernels with KPM come with the module that loads KPMs.
+  kpm_module:
+    name: KPM
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kpm-module.yml
+    with:
+      run_id: ${{ inputs.preview_run_id || github.run_id }}
+      patches_ref: ${{ inputs.patches_ref }}
+      builds: ${{ inputs.builds }}
+
   publish:
     name: Publish
+    needs: kpm_module
+    # A module that did not build never holds the kernels back.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -199,6 +214,14 @@ jobs:
           if compgen -G "records/*/" > /dev/null; then (cd records && zip -qr ../00_BUILD_RECORDS.zip .); fi
           cp "matrices/matrix-${MGR_TAGS%% *}.json" downloaded-artifacts/matrix.json
           ls downloaded-artifacts
+
+      - name: 📥 Download the KPM module
+        if: ${{ needs.kpm_module.result == 'success' && needs.kpm_module.outputs.asset != '' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.kpm_module.outputs.asset }}
+          path: ./downloaded-artifacts
+          skip-decompress: true
 
       - name: 📱 Make the OnePlus 16 boot images
         run: bash .github/scripts/op16_boot.sh
