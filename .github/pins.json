@@ -16,7 +16,7 @@
   },
   "kernel_patches": {
     "ref": "main",
-    "sha": "a20239c0c35efdf195d963d34e11730893e82f23"
+    "sha": "60c0e8468ff43ae4f354a48d277371e0a03ddf56"
   },
   "bbg": {
     "ref": "main",
