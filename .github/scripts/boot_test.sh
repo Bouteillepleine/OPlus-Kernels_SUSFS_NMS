@@ -105,7 +105,7 @@ void _start(void)
 	if (!truncate_works()) end("FAIL shortening a file to 4096 to 4608 bytes does not work");
 	long weak = S(clone, 17, 0, 0, 0);
 	if (!weak) S(exit_group, weak_root(), 0, 0, 0);
-	S(wait4, weak, &status, 0, 0);
+	if (weak < 0 || S(wait4, weak, &status, 0, 0) != weak) status = 1 << 8;
 	if (status) end(status == 2 << 8 ? "FAIL KPM answers root that may not load kernel modules" : "FAIL the weak root process could not be set up");
 	S(reboot, 0xDEADBEEF, 0xCAFEBABE, 0, &fd);
 	if (fd < 0) end("FAIL no root driver");

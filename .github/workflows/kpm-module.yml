@@ -13,7 +13,11 @@ on:
   workflow_call:
     inputs:
       patches_ref:
-        description: "kernel_patches the kernels were built with, one word per manager. Empty = the pin"
+        description: "kernel_patches the kernels were built with. Empty = the pin"
+        type: string
+        default: ""
+      builds:
+        description: "toJSON(needs) of the all-managers form, to take it from a manager that was built"
         type: string
         default: ""
       run_id:
@@ -61,6 +65,7 @@ jobs:
         env:
           RUN_ID: ${{ inputs.run_id }}
           PATCHES_REF: ${{ inputs.patches_ref }}
+          BUILDS: ${{ inputs.builds }}
         run: |
           set -euo pipefail
           if [ -n "$RUN_ID" ] && ! jq -se 'add | any(.kpm == true and .bare != true)' matrices/matrix-*.json > /dev/null; then
@@ -68,8 +73,8 @@ jobs:
             exit 0
           fi
           echo "build=true" >> "$GITHUB_OUTPUT"
-          read -r ref _ <<< "$PATCHES_REF" || true
-          echo "patches_ref=${ref:-$(jq -er .kernel_patches.sha .github/pins.json)}" >> "$GITHUB_OUTPUT"
+          if [ -n "$BUILDS" ]; then PATCHES_REF=$(jq -r '[.[] | select(.result == "success") | .outputs.patches_ref // empty][0] // ""' <<< "$BUILDS"); fi
+          echo "patches_ref=${PATCHES_REF:-$(jq -er .kernel_patches.sha .github/pins.json)}" >> "$GITHUB_OUTPUT"
 
       - name: Check out our fixes
         if: ${{ steps.need.outputs.build == 'true' }}

@@ -67,7 +67,8 @@ jobs:
     uses: ./.github/workflows/kpm-module.yml
     with:
       run_id: ${{ inputs.preview_run_id || github.run_id }}
-      patches_ref: ${{ inputs.patches_ref || (inputs.builds && join(fromJSON(inputs.builds).*.outputs.patches_ref, ' ')) || '' }}
+      patches_ref: ${{ inputs.patches_ref }}
+      builds: ${{ inputs.builds }}
 
   publish:
     name: Publish
@@ -215,7 +216,7 @@ jobs:
           ls downloaded-artifacts
 
       - name: 📥 Download the KPM module
-        if: ${{ needs.kpm_module.outputs.asset != '' }}
+        if: ${{ needs.kpm_module.result == 'success' && needs.kpm_module.outputs.asset != '' }}
         uses: actions/download-artifact@v8
         with:
           name: ${{ needs.kpm_module.outputs.asset }}
