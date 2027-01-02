@@ -49,7 +49,8 @@ static int truncate_works(void)
 {
 	static struct { char a[48]; long size, rest[9]; } st;
 	S(close, S(openat, -100, "/data/file", 0101, 0600), 0, 0, 0);
-	for (long n = 0x1000; n <= 0x1200; n++)
+	if (S(truncate, "/data/file", 0x2000, 0, 0)) return 0;
+	for (long n = 0x1200; n >= 0x1000; n--)
 		if (S(truncate, "/data/file", n, 0, 0) || S(newfstatat, -100, "/data/file", &st, 0) || st.size != n) return 0;
 	return 1;
 }

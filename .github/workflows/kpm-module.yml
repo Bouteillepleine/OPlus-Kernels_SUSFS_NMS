@@ -5,6 +5,7 @@ name: KPM module
 on:
   pull_request:
     paths:
+      - .github/pins.json
       - .github/pins-kpm.json
       - .github/scripts/kpm_*.sh
       - .github/workflows/kpm-module.yml
